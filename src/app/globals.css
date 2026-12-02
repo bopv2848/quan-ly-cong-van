@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-navy: #0C2D6B;
+  --color-brand-navy-hover: #092252;
+  --color-brand-sky: #0284C7;
+  --color-brand-emerald: #0F766E;
+  --color-brand-amber: #D97706;
+  --color-brand-crimson: #DC2626;
+  --color-surface: #F8FAFC;
+  --color-surface-card: #FFFFFF;
+  --color-border-subtle: #E2E8F0;
+  --font-sans: var(--font-be-vietnam-pro), system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-surface);
+  color: #0f172a;
+  font-family: var(--font-sans);
+}
+
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

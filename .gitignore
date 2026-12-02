@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Next.js & build outputs
+/.next/
+/out/
+/build/
+/dist/
+/.turbo/
+/.vercel/
+
+# TypeScript & test artifacts
+*.tsbuildinfo
+next-env.d.ts
+/coverage/
+
+# Environment variables & secrets (chỉ giữ lại .env.example làm mẫu)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Supabase local temp & caches
+supabase/.temp/
+supabase/.branches/
+
+# Local AI agent tooling
+.agent/
+
+# Logs & temporary files
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log
+*.tmp
+*.swp
+*.swo
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
