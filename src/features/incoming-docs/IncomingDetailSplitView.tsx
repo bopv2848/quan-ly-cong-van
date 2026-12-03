@@ -145,7 +145,7 @@ export function IncomingDetailSplitView({
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 lg:sticky lg:top-4 lg:self-start">
           <DocumentFilePreview
             files={files}
             primaryFileId={doc.primary_file_id}
@@ -186,6 +186,7 @@ export function IncomingDetailSplitView({
               onManualRequirementsChange={vm.setManualRequirementsText}
               onRunExtraction={(mode) => void vm.handleRunExtraction(mode)}
               onConfirmExtraction={(extId) => void vm.handleSaveMetadata(extId)}
+              onApplyToForm={vm.handleApplyExtractionToForm}
               onSaveManualExtraction={() => void vm.handleSaveManualExtraction()}
               onJumpToPage={vm.setTargetPage}
             />

@@ -40,6 +40,7 @@ supabase/.branches/
 Dac_ta_va_prompt_tao_app_quan_ly_cong_van.md
 quan-ly-cong-van-plan.md
 logo.jpg
+/*.pdf
 
 # Logs & temporary files
 npm-debug.log*

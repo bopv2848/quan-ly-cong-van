@@ -15,6 +15,7 @@ import type {
   IncomingDocument,
 } from "@/types/domain.types";
 import { runGeminiIncomingExtraction } from "./geminiAdapter";
+import { GeminiApiError } from "./geminiClient";
 import {
   runMockIncomingExtraction,
   type ExtractionContextInput,
@@ -154,11 +155,28 @@ export async function executeIncomingExtraction(params: {
           fileMimeType: primaryFile?.mime_type ?? null,
         });
         provider = "GEMINI";
-      } catch {
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : "Lỗi không xác định";
+        console.error("[Gemini incoming extraction fallback]", errMsg);
         payload = runMockIncomingExtraction(contextInput);
         provider = "MOCK";
-        fallbackNotice =
-          "Kết nối Gemini AI tạm thời gián đoạn; hệ thống đã tự động chuyển sang Mock AI (Cần đối chiếu).";
+
+        if (err instanceof GeminiApiError && (err.status === 401 || err.status === 403)) {
+          fallbackNotice =
+            "GEMINI_API_KEY không hợp lệ hoặc chưa được cấp quyền; hệ thống đã chuyển sang Mock AI.";
+        } else if (err instanceof GeminiApiError && err.status === 404) {
+          fallbackNotice =
+            "Model Gemini hiện không khả dụng (404); hệ thống đã tạm chuyển sang Mock AI.";
+        } else if (err instanceof GeminiApiError && err.status === 429) {
+          fallbackNotice =
+            "Gemini API tạm thời vượt hạn mức gọi miễn phí (429); hệ thống đã tự động chuyển sang Mock AI.";
+        } else if (err instanceof GeminiApiError && err.isTimeout) {
+          fallbackNotice =
+            "Gemini đọc tệp quá thời gian chờ (45 giây); hệ thống đã chuyển sang Mock AI để không gián đoạn xử lý.";
+        } else {
+          fallbackNotice =
+            "Kết nối Gemini AI tạm thời gián đoạn; hệ thống đã tự động chuyển sang Mock AI (Cần đối chiếu).";
+        }
       }
     } else {
       payload = runMockIncomingExtraction(contextInput);

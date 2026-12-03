@@ -274,6 +274,28 @@ export function useIncomingDocDetail(docId: string) {
     }
   }
 
+  function handleApplyExtractionToForm(ext: DocumentExtraction) {
+    const p = ext.structured_payload;
+    if (p.summary?.trim()) {
+      setSummary(p.summary.trim());
+    }
+    if (p.source_deadline_date) {
+      setSourceDeadlineDate(p.source_deadline_date);
+    }
+    if (p.source_deadline_text) {
+      setSourceDeadlineText(p.source_deadline_text);
+    }
+    if (p.missing_appendix_suspected) {
+      setMissingAppendixFlag(true);
+    }
+    if (p.suggested_directive?.trim()) {
+      setProposedDirective(p.suggested_directive.trim());
+    }
+    toast.success(
+      "Đã điền gợi ý từ AI vào biểu mẫu hồ sơ gốc. Vui lòng rà soát lại rồi bấm 'Lưu rà soát gốc'."
+    );
+  }
+
   return {
     data,
     loading,
@@ -308,6 +330,7 @@ export function useIncomingDocDetail(docId: string) {
     handleSaveMetadata,
     handleRunExtraction,
     handleSaveManualExtraction,
+    handleApplyExtractionToForm,
     handlePresentToLeader,
     handleUploadExtraAppendix,
   };

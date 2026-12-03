@@ -9,6 +9,7 @@ import type {
   OutgoingContentJson,
   OutgoingReviewFinding,
 } from "@/types/domain.types";
+import { callGeminiJson, GeminiApiError } from "./geminiClient";
 
 const aiFindingsSchema = z.object({
   findings: z
@@ -115,35 +116,13 @@ Nơi nhận: ${params.recipients.join("; ")}
 </untrusted_document_source>`;
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1,
-        },
-      }),
+    const parsedJson = await callGeminiJson({
+      apiKey,
+      systemPrompt,
+      parts: [{ text: userPrompt }],
+      timeoutMs: 30_000,
     });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const json = (await response.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      throw new Error("Empty Gemini output");
-    }
-
-    const parsed = aiFindingsSchema.parse(JSON.parse(rawText));
+    const parsed = aiFindingsSchema.parse(parsedJson);
     return {
       provider: "GEMINI",
       findings: parsed.findings.map((f, idx) => ({
@@ -156,12 +135,16 @@ Nơi nhận: ${params.recipients.join("; ")}
         suggestion: f.suggestion,
       })),
     };
-  } catch {
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : "Lỗi không xác định";
+    console.error("[Gemini outgoing review fallback]", errMsg);
     return {
       provider: "MOCK",
       findings: buildMockAiFindings(params),
       notice:
-        "Kết nối Gemini tạm thời gián đoạn; hệ thống đã chuyển sang rà soát gợi ý cục bộ (Mock AI).",
+        err instanceof GeminiApiError && err.isTimeout
+          ? "Gemini phản hồi quá 30 giây; đã chuyển sang gợi ý cục bộ (Mock AI)."
+          : "Kết nối Gemini tạm thời gián đoạn; hệ thống đã chuyển sang rà soát gợi ý cục bộ (Mock AI).",
     };
   }
 }

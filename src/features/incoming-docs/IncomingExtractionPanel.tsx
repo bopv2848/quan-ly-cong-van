@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Bot, CheckCircle2, Lock, Sparkles } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, ClipboardPaste, Lock, Sparkles } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { DocumentExtraction } from "@/types/domain.types";
 
@@ -13,6 +13,7 @@ interface IncomingExtractionPanelProps {
   onManualRequirementsChange: (value: string) => void;
   onRunExtraction: (mode: "AUTO" | "MOCK") => void;
   onConfirmExtraction: (extractionId: string) => void;
+  onApplyToForm: (extraction: DocumentExtraction) => void;
   onSaveManualExtraction: () => void;
   onJumpToPage: (pageNumber: number) => void;
 }
@@ -31,6 +32,7 @@ export function IncomingExtractionPanel({
   onManualRequirementsChange,
   onRunExtraction,
   onConfirmExtraction,
+  onApplyToForm,
   onSaveManualExtraction,
   onJumpToPage,
 }: IncomingExtractionPanelProps) {
@@ -94,16 +96,26 @@ export function IncomingExtractionPanel({
                 <StatusBadge label="Văn thư đã đối chiếu" tone="emerald" />
               )}
             </div>
-            {!latestExt.is_confirmed_by_clerk ? (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onConfirmExtraction(latestExt.id)}
-                className="inline-flex items-center gap-1 rounded border border-brand-emerald px-2.5 py-1 text-xs font-semibold text-brand-emerald hover:bg-emerald-50"
+                onClick={() => onApplyToForm(latestExt)}
+                className="inline-flex items-center gap-1 rounded border border-brand-sky px-2.5 py-1 text-xs font-semibold text-brand-sky hover:bg-sky-50"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Xác nhận đã đối chiếu</span>
+                <ClipboardPaste className="h-3.5 w-3.5" />
+                <span>Điền nhanh vào Hồ sơ gốc</span>
               </button>
-            ) : null}
+              {!latestExt.is_confirmed_by_clerk ? (
+                <button
+                  type="button"
+                  onClick={() => onConfirmExtraction(latestExt.id)}
+                  className="inline-flex items-center gap-1 rounded border border-brand-emerald px-2.5 py-1 text-xs font-semibold text-brand-emerald hover:bg-emerald-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Xác nhận đã đối chiếu</span>
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {latestExt.structured_payload.warning_flags.length > 0 ? (
