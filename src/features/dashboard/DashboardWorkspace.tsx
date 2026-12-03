@@ -501,7 +501,7 @@ export function DashboardWorkspace({
                         <p className="mt-1 truncate text-xs font-semibold text-slate-900">
                           {doc.summary}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           {doc.issuing_agency}
                         </p>
                       </div>
@@ -540,7 +540,7 @@ export function DashboardWorkspace({
                         <p className="truncate text-xs font-semibold text-slate-900">
                           {task.title}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="mt-0.5 text-xs text-slate-500">
                           Hạn nội bộ: {formatDateVN(task.internal_deadline_date)}
                         </p>
                       </div>

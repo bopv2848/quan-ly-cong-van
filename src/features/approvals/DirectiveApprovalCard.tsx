@@ -7,12 +7,12 @@ import {
   CheckCircle2,
   Eye,
   Flame,
+  Plus,
   RotateCcw,
   Send,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { DateInputVN } from "@/components/common/DateInputVN";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   INCOMING_STATUS_LABELS,
@@ -34,12 +34,13 @@ import {
   getTodayIsoVN,
 } from "@/utils/dateVietnam";
 import { resolveInitialApprovalDepartments } from "./approvalDefaults";
+import {
+  ApprovalTaskRowEditor,
+  type ApprovalTaskDraft,
+  type ApprovalVerifierOption,
+} from "./ApprovalTaskRowEditor";
 
-export interface ApprovalUserOption {
-  id: string;
-  full_name: string;
-  position_title: string | null;
-}
+export type ApprovalUserOption = ApprovalVerifierOption;
 
 interface DirectiveApprovalCardProps {
   doc: IncomingDocument & {
@@ -82,23 +83,22 @@ export function DirectiveApprovalCard({
   const [directiveContent, setDirectiveContent] = useState(
     latestProposed || `Giao bộ phận chuyên môn rà soát và triển khai thực hiện: ${doc.summary}`
   );
-  const [taskTitle, setTaskTitle] = useState(
-    doc.summary.length > 90 ? `${doc.summary.slice(0, 90)}...` : doc.summary
-  );
-  const [taskDescription, setTaskDescription] = useState(doc.summary);
-  const [leadDepartmentId, setLeadDepartmentId] = useState(
-    initialAssignments.leadDepartmentId
-  );
-  const [coordinatingIds, setCoordinatingIds] = useState<string[]>(
-    initialAssignments.coordinatingIds
-  );
-  const [verifierUserId, setVerifierUserId] = useState(currentUserId);
-  const [internalDeadline, setInternalDeadline] = useState(
-    doc.source_deadline_date ?? getTodayIsoVN()
-  );
-  const [requiredDeliverable, setRequiredDeliverable] = useState(
-    "Báo cáo kết quả thực hiện / Dự thảo văn bản trả lời (nếu có)"
-  );
+  const nextTaskSeqRef = useRef(2);
+  const [taskDrafts, setTaskDrafts] = useState<ApprovalTaskDraft[]>(() => [
+    {
+      key: "task-1",
+      title:
+        doc.summary.length > 90 ? `${doc.summary.slice(0, 90)}...` : doc.summary,
+      description: doc.summary,
+      leadDepartmentId: initialAssignments.leadDepartmentId,
+      coordinatingIds: initialAssignments.coordinatingIds,
+      verifierUserId: currentUserId,
+      internalDeadline: doc.source_deadline_date ?? getTodayIsoVN(),
+      requiredDeliverable:
+        "Báo cáo kết quả thực hiện / Dự thảo văn bản trả lời (nếu có)",
+      fromAi: initialAssignments.fromAi,
+    },
+  ]);
   const [allowLateOverride, setAllowLateOverride] = useState(false);
 
   const [returnMode, setReturnMode] = useState(false);
@@ -106,26 +106,78 @@ export function DirectiveApprovalCard({
   const [submitting, setSubmitting] = useState(false);
 
   const isUrgent = doc.urgency_level !== URGENCY_LEVELS.THUONG;
-  const isInternalAfterExternal =
-    Boolean(doc.source_deadline_date) &&
-    internalDeadline > (doc.source_deadline_date ?? "");
+  const lateTasks = doc.source_deadline_date
+    ? taskDrafts.filter(
+        (t) =>
+          Boolean(t.internalDeadline) &&
+          t.internalDeadline > (doc.source_deadline_date ?? "")
+      )
+    : [];
+  const isInternalAfterExternal = lateTasks.length > 0;
 
-  function toggleCoordinating(deptId: string) {
-    setCoordinatingIds((prev) =>
-      prev.includes(deptId)
-        ? prev.filter((id) => id !== deptId)
-        : [...prev, deptId]
+  function handleUpdateTask(key: string, patch: Partial<ApprovalTaskDraft>) {
+    setTaskDrafts((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, ...patch } : item))
     );
   }
 
-  async function handleApprove(dispatchNow: boolean) {
-    if (!leadDepartmentId) {
-      toast.error("Vui lòng chọn Bộ phận chủ trì.");
+  function handleAddTask() {
+    if (taskDrafts.length >= 10) {
+      toast.error("Tối đa 10 đầu việc giao riêng trong một lần phê duyệt.");
       return;
     }
+    const seq = nextTaskSeqRef.current;
+    nextTaskSeqRef.current += 1;
+    setTaskDrafts((prev) => [
+      ...prev,
+      {
+        key: `task-${seq}`,
+        title: "",
+        description: doc.summary,
+        leadDepartmentId: "",
+        coordinatingIds: [],
+        verifierUserId: currentUserId,
+        internalDeadline: doc.source_deadline_date ?? getTodayIsoVN(),
+        requiredDeliverable:
+          "Báo cáo kết quả thực hiện / Dự thảo văn bản trả lời (nếu có)",
+        fromAi: false,
+      },
+    ]);
+  }
+
+  function handleRemoveTask(key: string) {
+    setTaskDrafts((prev) => (prev.length > 1 ? prev.filter((t) => t.key !== key) : prev));
+  }
+
+  async function handleApprove(dispatchNow: boolean) {
+    for (let i = 0; i < taskDrafts.length; i += 1) {
+      const t = taskDrafts[i];
+      const prefix = taskDrafts.length > 1 ? `Đầu việc #${i + 1}: ` : "";
+      if (t.title.trim().length < 3) {
+        toast.error(`${prefix}Tên đầu việc tối thiểu 3 ký tự.`);
+        return;
+      }
+      if (!t.leadDepartmentId) {
+        toast.error(`${prefix}Vui lòng chọn Bộ phận chủ trì.`);
+        return;
+      }
+      if (!t.verifierUserId) {
+        toast.error(`${prefix}Vui lòng chọn Người nhận kết quả / nghiệm thu.`);
+        return;
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(t.internalDeadline)) {
+        toast.error(`${prefix}Vui lòng nhập Hạn nội bộ hợp lệ (dd/mm/yyyy).`);
+        return;
+      }
+      if (t.requiredDeliverable.trim().length < 2) {
+        toast.error(`${prefix}Vui lòng nêu rõ Sản phẩm / Kết quả yêu cầu.`);
+        return;
+      }
+    }
+
     if (isInternalAfterExternal && !allowLateOverride) {
       toast.error(
-        "Hạn nội bộ đang muộn hơn hạn văn bản nguồn. Vui lòng điều chỉnh hoặc tích xác nhận ngoại lệ."
+        "Có đầu việc đặt hạn nội bộ muộn hơn hạn văn bản nguồn. Vui lòng điều chỉnh hoặc tích xác nhận ngoại lệ."
       );
       return;
     }
@@ -140,19 +192,20 @@ export function DirectiveApprovalCard({
           directive_content: directiveContent,
           dispatch_now: dispatchNow,
           allow_internal_after_external: allowLateOverride,
-          tasks: [
-            {
-              title: taskTitle,
-              description: taskDescription,
-              lead_department_id: leadDepartmentId,
-              coordinating_department_ids: coordinatingIds.filter(
-                (id) => id !== leadDepartmentId
-              ),
-              verifier_user_id: verifierUserId,
-              internal_deadline_date: internalDeadline,
-              required_deliverable: requiredDeliverable,
-            },
-          ],
+          tasks: taskDrafts.map((t) => ({
+            title: t.title.trim(),
+            description:
+              t.description.trim().length >= 3
+                ? t.description.trim()
+                : t.title.trim(),
+            lead_department_id: t.leadDepartmentId,
+            coordinating_department_ids: t.coordinatingIds.filter(
+              (id) => id !== t.leadDepartmentId
+            ),
+            verifier_user_id: t.verifierUserId,
+            internal_deadline_date: t.internalDeadline,
+            required_deliverable: t.requiredDeliverable.trim(),
+          })),
         }),
       });
       const json = await res.json();
@@ -162,8 +215,8 @@ export function DirectiveApprovalCard({
       }
       toast.success(
         dispatchNow
-          ? "Đã duyệt chỉ đạo và chuyển giao việc cho bộ phận."
-          : "Đã duyệt chỉ đạo (chưa chuyển giao — bộ phận chưa nhìn thấy hồ sơ)."
+          ? `Đã duyệt chỉ đạo và chuyển giao ${taskDrafts.length} đầu việc cho bộ phận.`
+          : `Đã duyệt chỉ đạo ${taskDrafts.length} đầu việc (chưa chuyển giao — bộ phận chưa nhìn thấy hồ sơ).`
       );
       await onUpdated();
     } catch {
@@ -340,138 +393,30 @@ export function DirectiveApprovalCard({
             />
           </div>
 
-          <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Tên đầu việc giao *
-              </label>
-              <input
-                type="text"
-                value={taskTitle}
-                onChange={(e) => setTaskTitle(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          <div className="space-y-3">
+            {taskDrafts.map((draft, idx) => (
+              <ApprovalTaskRowEditor
+                key={draft.key}
+                draft={draft}
+                index={idx}
+                totalCount={taskDrafts.length}
+                departments={departments}
+                users={users}
+                onChange={(patch) => handleUpdateTask(draft.key, patch)}
+                onRemove={() => handleRemoveTask(draft.key)}
               />
-            </div>
+            ))}
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Bộ phận chủ trì (1 đầu mối) *
-              </label>
-              <select
-                value={leadDepartmentId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setLeadDepartmentId(nextId);
-                  setCoordinatingIds((prev) =>
-                    prev.filter((id) => id !== nextId)
-                  );
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            <div className="flex justify-start">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleAddTask}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-sky/40 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-brand-sky hover:bg-sky-100 disabled:opacity-50"
               >
-                <option value="">— Chọn bộ phận chủ trì —</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Người nhận kết quả / nghiệm thu *
-              </label>
-              <select
-                value={verifierUserId}
-                onChange={(e) => setVerifierUserId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.full_name}
-                    {u.position_title ? ` (${u.position_title})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Hạn nội bộ hoàn thành *
-              </label>
-              <DateInputVN
-                value={internalDeadline}
-                onChange={setInternalDeadline}
-                ariaLabel="Hạn nội bộ hoàn thành"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Sản phẩm / Kết quả yêu cầu *
-              </label>
-              <input
-                type="text"
-                value={requiredDeliverable}
-                onChange={(e) => setRequiredDeliverable(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Mô tả chi tiết giao việc
-              </label>
-              <input
-                type="text"
-                value={taskDescription}
-                onChange={(e) => setTaskDescription(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <p className="mb-1.5 text-xs font-semibold text-slate-700">
-                Bộ phận phối hợp (nếu có):
-                {initialAssignments.fromAi ? (
-                  <span className="ml-2 font-normal text-brand-sky">
-                    (Đã tích sẵn theo gợi ý AI — có thể điều chỉnh)
-                  </span>
-                ) : null}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {departments.map((d) => {
-                  const isCurrentLead = d.id === leadDepartmentId;
-                  if (isCurrentLead) {
-                    return (
-                      <label
-                        key={d.id}
-                        title="Bộ phận này đang được chọn làm Chủ trì"
-                        className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs text-slate-500"
-                      >
-                        <input type="checkbox" checked={false} disabled />
-                        <span>{d.name}</span>
-                        <span className="text-[11px] font-medium text-brand-sky">
-                          (Đang là Chủ trì)
-                        </span>
-                      </label>
-                    );
-                  }
-                  return (
-                    <label
-                      key={d.id}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={coordinatingIds.includes(d.id)}
-                        onChange={() => toggleCoordinating(d.id)}
-                      />
-                      <span>{d.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
+                <Plus className="h-3.5 w-3.5" />
+                <span>Thêm đầu việc giao riêng</span>
+              </button>
             </div>
           </div>
 
@@ -480,8 +425,12 @@ export function DirectiveApprovalCard({
               <p className="flex items-center gap-1.5 font-bold">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-brand-crimson" />
                 <span>
-                  Hạn nội bộ ({formatDateVN(internalDeadline)}) đang muộn hơn hạn
-                  văn bản nguồn ({formatDateVN(doc.source_deadline_date)})!
+                  Có {lateTasks.length} đầu việc đặt hạn nội bộ (
+                  {lateTasks
+                    .map((t) => formatDateVN(t.internalDeadline))
+                    .join(", ")}
+                  ) muộn hơn hạn văn bản nguồn (
+                  {formatDateVN(doc.source_deadline_date)})!
                 </span>
               </p>
               <label className="mt-2 flex items-center gap-2 font-medium">

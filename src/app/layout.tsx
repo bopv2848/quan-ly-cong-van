@@ -22,7 +22,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={beVietnamPro.variable}>
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={beVietnamPro.variable}
+    >
       <body className="min-h-screen bg-surface text-slate-900 antialiased">
         {children}
         <Toaster position="top-right" richColors closeButton />

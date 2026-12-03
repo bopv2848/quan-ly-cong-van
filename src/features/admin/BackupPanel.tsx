@@ -123,7 +123,7 @@ export function BackupPanel() {
                   key={table}
                   className="rounded border border-white/60 bg-white/70 px-2.5 py-1"
                 >
-                  <span className="font-mono text-[11px]">{table}:</span>{" "}
+                  <span className="font-mono text-xs">{table}:</span>{" "}
                   <strong>{count}</strong>
                 </div>
               ))}

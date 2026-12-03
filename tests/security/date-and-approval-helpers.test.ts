@@ -4,6 +4,7 @@ import {
   pickInitialLeadDepartmentId,
   resolveInitialApprovalDepartments,
 } from "@/features/approvals/approvalDefaults";
+import { getBookDatePresets } from "@/features/reports-books/bookDatePresets";
 import { runMockIncomingExtraction } from "@/features/ai-assistant/mockAiAdapter";
 import type { Department } from "@/types/domain.types";
 import {
@@ -196,4 +197,29 @@ test("Mock AI sinh lời văn sử dụng định dạng dd/mm/yyyy", () => {
   assert.match(result.suggested_directive, /01\/12\/2026/);
   assert.doesNotMatch(result.suggested_directive, /2026-12-01/);
   assert.match(result.requirements[1]?.detail ?? "", /02\/12\/2026/);
+});
+
+test("getBookDatePresets tính đúng Tháng này, Quý hiện tại, Học kỳ I và Học kỳ II", () => {
+  const decPresets = getBookDatePresets("2026-12-03");
+  assert.equal(decPresets.length, 4);
+  assert.deepEqual(
+    decPresets.map((p) => [p.id, p.fromDate, p.toDate]),
+    [
+      ["THANG_NAY", "2026-12-01", "2026-12-31"],
+      ["QUY_HIEN_TAI", "2026-10-01", "2026-12-31"],
+      ["HOC_KY_1", "2026-09-05", "2027-01-15"],
+      ["HOC_KY_2", "2027-01-16", "2027-05-31"],
+    ]
+  );
+
+  const marPresets = getBookDatePresets("2026-03-15");
+  assert.deepEqual(
+    marPresets.map((p) => [p.id, p.fromDate, p.toDate]),
+    [
+      ["THANG_NAY", "2026-03-01", "2026-03-31"],
+      ["QUY_HIEN_TAI", "2026-01-01", "2026-03-31"],
+      ["HOC_KY_1", "2025-09-05", "2026-01-15"],
+      ["HOC_KY_2", "2026-01-16", "2026-05-31"],
+    ]
+  );
 });

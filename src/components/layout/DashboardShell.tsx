@@ -24,6 +24,7 @@ import { NAV_ITEMS, type NavItem } from "@/constants/statuses";
 import { createSupabaseBrowserClient } from "@/services/supabase/client";
 import type { CurrentUserContext } from "@/types/domain.types";
 import { cn } from "@/utils/cn";
+import { FontSizeSwitcher } from "./FontSizeSwitcher";
 import { NotificationBell } from "./NotificationBell";
 
 const ICON_MAP: Record<NavItem["iconName"], typeof LayoutDashboard> = {
@@ -78,7 +79,7 @@ export function DashboardShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-brand-navy text-white">
-      <div className="flex items-center gap-3 border-b border-white/15 px-4 py-4">
+      <div className="flex items-center gap-3 border-b border-white/15 px-4 py-3">
         <Image
           src="/images/logo-thcs-tan-hai.png"
           alt="Logo Trường THCS Tân Hải"
@@ -96,7 +97,7 @@ export function DashboardShell({
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
         {visibleItems.map((item) => {
           const Icon = ICON_MAP[item.iconName];
           const isActive =
@@ -110,7 +111,7 @@ export function DashboardShell({
               href={item.href}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                 isActive
                   ? "bg-white text-brand-navy shadow-sm"
                   : "text-slate-100 hover:bg-white/10"
@@ -121,7 +122,7 @@ export function DashboardShell({
                 <span>{item.label}</span>
               </span>
               {isLockedForTech ? (
-                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200">
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-xs text-amber-200">
                   Khóa
                 </span>
               ) : null}
@@ -130,8 +131,8 @@ export function DashboardShell({
         })}
       </nav>
 
-      <div className="border-t border-white/15 p-4">
-        <div className="mb-3 rounded-lg bg-white/10 p-3">
+      <div className="border-t border-white/15 p-3">
+        <div className="mb-2.5 rounded-lg bg-white/10 p-2.5">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-sky-200" />
             <p className="truncate text-sm font-semibold text-white">
@@ -142,13 +143,14 @@ export function DashboardShell({
             {primaryRolesText}
           </p>
           {userContext.activeDelegations.length > 0 ? (
-            <p className="mt-1.5 text-[11px] font-medium text-amber-200">
+            <p className="mt-1.5 text-xs font-medium text-amber-200">
               Đang có {userContext.activeDelegations.length} ủy quyền hiệu lực
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
+          <FontSizeSwitcher />
           <NotificationBell />
           <Link
             href="/doi-mat-khau"
@@ -175,7 +177,9 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen bg-surface print:block print:bg-white">
-      <aside className="no-print hidden w-68 shrink-0 lg:block">{sidebarContent}</aside>
+      <aside className="no-print hidden w-72 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
+        {sidebarContent}
+      </aside>
 
       {mobileOpen ? (
         <div className="no-print fixed inset-0 z-50 flex lg:hidden">
@@ -220,7 +224,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8 print:m-0 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8 print:m-0 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

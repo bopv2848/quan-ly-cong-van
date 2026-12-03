@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DateInputVN } from "@/components/common/DateInputVN";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatDateVN } from "@/utils/dateVietnam";
+import { getBookDatePresets } from "./bookDatePresets";
 import type {
   BookType,
   IncomingBookRow,
@@ -119,7 +120,7 @@ export function BooksWorkspace() {
           <p className="mt-1 text-2xl font-bold text-brand-emerald">
             {data?.summary.onTimeRatePercent ?? 100}%
           </p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             {data?.summary.tasksOnTime ?? 0}/{data?.summary.tasksCompleted ?? 0} việc đã xong
           </p>
         </div>
@@ -128,14 +129,15 @@ export function BooksWorkspace() {
           <p className="mt-1 text-2xl font-bold text-brand-crimson">
             {data?.summary.tasksOverdue ?? 0}
           </p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Tổng đầu việc: {data?.summary.tasksTotal ?? 0}
           </p>
         </div>
       </div>
 
       {/* Thanh điều khiển */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="no-print space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {[
             { id: "SO_DEN" as BookType, label: "Sổ công văn đến" },
@@ -184,7 +186,7 @@ export function BooksWorkspace() {
           </select>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="w-40">
+            <div className="w-44">
               <DateInputVN
                 value={fromDate}
                 onChange={setFromDate}
@@ -194,7 +196,7 @@ export function BooksWorkspace() {
               />
             </div>
             <span className="text-xs text-slate-400">–</span>
-            <div className="w-40">
+            <div className="w-44">
               <DateInputVN
                 value={toDate}
                 onChange={setToDate}
@@ -233,6 +235,38 @@ export function BooksWorkspace() {
             <Printer className="h-3.5 w-3.5" />
             <span>In sổ (có khung ký)</span>
           </button>
+        </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+          <span className="text-xs font-medium text-slate-500">Lọc nhanh:</span>
+          {getBookDatePresets().map((preset) => {
+            const isSelected =
+              fromDate === preset.fromDate && toDate === preset.toDate;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.rangeHint}
+                onClick={() => {
+                  if (isSelected) {
+                    setFromDate("");
+                    setToDate("");
+                  } else {
+                    setFromDate(preset.fromDate);
+                    setToDate(preset.toDate);
+                  }
+                }}
+                className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
+                  isSelected
+                    ? "border-brand-sky bg-brand-sky text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

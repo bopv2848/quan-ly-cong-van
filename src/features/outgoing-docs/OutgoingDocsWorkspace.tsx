@@ -187,7 +187,7 @@ export function OutgoingDocsWorkspace() {
                     <p className="font-mono text-xs font-bold text-brand-navy">
                       {doc.official_symbol ?? "Chưa cấp số"}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500">
                       {doc.issued_date
                         ? `Ngày BH: ${formatDateVN(doc.issued_date)}`
                         : `Tạo: ${formatDateVN(doc.created_at)}`}

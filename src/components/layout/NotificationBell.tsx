@@ -83,11 +83,11 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
           {!compact ? <span>Nhắc việc</span> : null}
         </span>
         {unreadCount > 0 ? (
-          <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-brand-crimson px-1.5 py-0.5 text-[10px] font-bold text-white">
+          <span className="inline-flex min-w-[22px] items-center justify-center rounded-full bg-brand-crimson px-1.5 py-0.5 text-xs font-bold text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         ) : !compact ? (
-          <span className="text-[11px] text-sky-200">0</span>
+          <span className="text-xs text-sky-200">0</span>
         ) : null}
       </button>
 
@@ -105,7 +105,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={() => void markAllRead()}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-sky hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-sky hover:underline"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 <span>Đọc hết</span>
@@ -131,10 +131,10 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
                   <p className="text-xs font-semibold text-slate-900">
                     {item.title}
                   </p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">
+                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
                     {item.body}
                   </p>
-                  <p className="mt-1 text-[10px] text-slate-400">
+                  <p className="mt-1 text-xs text-slate-400">
                     {formatDateTimeVN(item.created_at)}
                   </p>
                 </button>

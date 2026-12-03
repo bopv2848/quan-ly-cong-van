@@ -204,7 +204,7 @@ export function IncomingDocsWorkspace({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo số đến, ký hiệu, cơ quan ban hành hoặc trích yếu..."
+              placeholder="Tìm số đến, ký hiệu, cơ quan, trích yếu..."
               className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-brand-navy focus:outline-none"
             />
           </div>
@@ -233,7 +233,7 @@ export function IncomingDocsWorkspace({
             ))}
           </select>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-40">
+            <div className="w-44">
               <DateInputVN
                 value={fromDate}
                 onChange={setFromDate}
@@ -243,7 +243,7 @@ export function IncomingDocsWorkspace({
               />
             </div>
             <span className="text-xs text-slate-400">–</span>
-            <div className="w-40">
+            <div className="w-44">
               <DateInputVN
                 value={toDate}
                 onChange={setToDate}
@@ -299,24 +299,24 @@ export function IncomingDocsWorkspace({
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
                 <tr>
-                  <th className="px-4 py-3">Số đến</th>
-                  <th className="px-4 py-3">Số ký hiệu & Cơ quan</th>
-                  <th className="px-4 py-3">Trích yếu</th>
-                  <th className="px-4 py-3">Độ khẩn / Mật</th>
-                  <th className="px-4 py-3">Hạn nguồn</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <th className="px-3 py-3">Số đến</th>
+                  <th className="px-3 py-3">Số ký hiệu & Cơ quan</th>
+                  <th className="px-3 py-3">Trích yếu</th>
+                  <th className="px-3 py-3">Độ khẩn / Mật</th>
+                  <th className="px-3 py-3">Hạn nguồn</th>
+                  <th className="px-3 py-3">Trạng thái</th>
+                  <th className="px-3 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((doc) => (
                   <tr key={doc.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-semibold text-brand-navy whitespace-nowrap">
+                    <td className="px-3 py-3 font-semibold text-brand-navy whitespace-nowrap">
                       {doc.incoming_number
                         ? formatDocSequence(doc.incoming_number)
                         : "Hàng đợi"}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <p className="font-semibold text-slate-900">
                         {doc.official_symbol || "Chưa có ký hiệu"}
                       </p>
@@ -324,7 +324,7 @@ export function IncomingDocsWorkspace({
                         {doc.issuing_agency}
                       </p>
                     </td>
-                    <td className="max-w-md px-4 py-3">
+                    <td className="max-w-md px-3 py-3">
                       <p className="line-clamp-2 font-medium text-slate-900">
                         {doc.summary}
                       </p>
@@ -343,7 +343,7 @@ export function IncomingDocsWorkspace({
                         ) : null}
                       </div>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
                         <StatusBadge
                           label={URGENCY_LABELS[doc.urgency_level]}
@@ -351,25 +351,25 @@ export function IncomingDocsWorkspace({
                         />
                         {doc.confidentiality_level !==
                         CONFIDENTIALITY_LEVELS.THUONG ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-crimson">
-                            <Lock className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-crimson">
+                            <Lock className="h-3.5 w-3.5" />
                             <span>Khóa AI (Mật)</span>
                           </span>
                         ) : null}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                    <td className="px-3 py-3 text-xs text-slate-600 whitespace-nowrap">
                       {doc.source_deadline_date
                         ? formatDateVN(doc.source_deadline_date)
                         : doc.source_deadline_text || "Chưa nêu hạn"}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <StatusBadge
                         label={INCOMING_STATUS_LABELS[doc.workflow_status]}
                         tone={INCOMING_STATUS_TONES[doc.workflow_status]}
                       />
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
                       <Link
                         href={`/cong-van-den/${doc.id}`}
                         className="inline-flex items-center rounded-lg border border-brand-navy/30 px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-brand-navy hover:text-white"
