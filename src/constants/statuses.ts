@@ -167,6 +167,147 @@ export const NUMBERING_MODE_LABELS: Record<NumberingMode, string> = {
   HE_THONG_NGOAI: "Nhập số từ hệ thống chính thức bên ngoài",
 };
 
+export const OUTGOING_DOC_TYPES = {
+  CONG_VAN: "CONG_VAN",
+  QUYET_DINH: "QUYET_DINH",
+  BAO_CAO: "BAO_CAO",
+  KE_HOACH: "KE_HOACH",
+  THONG_BAO: "THONG_BAO",
+  TO_TRINH: "TO_TRINH",
+} as const;
+
+export type OutgoingDocType =
+  (typeof OUTGOING_DOC_TYPES)[keyof typeof OUTGOING_DOC_TYPES];
+
+export const OUTGOING_DOC_TYPE_LABELS: Record<OutgoingDocType, string> = {
+  CONG_VAN: "Công văn",
+  QUYET_DINH: "Quyết định",
+  BAO_CAO: "Báo cáo",
+  KE_HOACH: "Kế hoạch",
+  THONG_BAO: "Thông báo",
+  TO_TRINH: "Tờ trình",
+};
+
+export const OUTGOING_STATUSES = {
+  NHAP: "NHAP",
+  CHO_RA_SOAT: "CHO_RA_SOAT",
+  TRA_LAI: "TRA_LAI",
+  CHO_DUYET: "CHO_DUYET",
+  DA_DUYET_BAN_THAO: "DA_DUYET_BAN_THAO",
+  DA_KY: "DA_KY",
+  DA_CAP_SO: "DA_CAP_SO",
+  DA_PHAT_HANH: "DA_PHAT_HANH",
+  GUI_THAT_BAI: "GUI_THAT_BAI",
+  DA_LUU: "DA_LUU",
+} as const;
+
+export type OutgoingWorkflowStatus =
+  (typeof OUTGOING_STATUSES)[keyof typeof OUTGOING_STATUSES];
+
+export const OUTGOING_STATUS_LABELS: Record<OutgoingWorkflowStatus, string> = {
+  NHAP: "Bản nháp",
+  CHO_RA_SOAT: "Chờ rà soát",
+  TRA_LAI: "Trả lại chỉnh sửa",
+  CHO_DUYET: "Chờ duyệt bản thảo",
+  DA_DUYET_BAN_THAO: "Đã duyệt bản thảo",
+  DA_KY: "Đã ký ban hành",
+  DA_CAP_SO: "Đã cấp số",
+  DA_PHAT_HANH: "Đã phát hành",
+  GUI_THAT_BAI: "Gửi thất bại",
+  DA_LUU: "Đã lưu hồ sơ",
+};
+
+export const OUTGOING_STATUS_TONES: Record<
+  OutgoingWorkflowStatus,
+  "navy" | "sky" | "emerald" | "amber" | "crimson" | "slate"
+> = {
+  NHAP: "slate",
+  CHO_RA_SOAT: "sky",
+  TRA_LAI: "crimson",
+  CHO_DUYET: "amber",
+  DA_DUYET_BAN_THAO: "navy",
+  DA_KY: "navy",
+  DA_CAP_SO: "sky",
+  DA_PHAT_HANH: "emerald",
+  GUI_THAT_BAI: "crimson",
+  DA_LUU: "emerald",
+};
+
+export const DELIVERY_MODES = {
+  GIAY: "GIAY",
+  DIEN_TU: "DIEN_TU",
+} as const;
+
+export type DeliveryMode = (typeof DELIVERY_MODES)[keyof typeof DELIVERY_MODES];
+
+export const DELIVERY_MODE_LABELS: Record<DeliveryMode, string> = {
+  GIAY: "Bản giấy (Ký tay -> Cấp số -> Đóng dấu)",
+  DIEN_TU: "Bản điện tử (Ký số/xác thực kênh ngoài -> Cấp số -> Phát hành)",
+};
+
+export const AMENDMENT_TYPES = {
+  BINH_THUONG: "BINH_THUONG",
+  DINH_CHINH: "DINH_CHINH",
+  THAY_THE: "THAY_THE",
+  THU_HOI: "THU_HOI",
+} as const;
+
+export type AmendmentType =
+  (typeof AMENDMENT_TYPES)[keyof typeof AMENDMENT_TYPES];
+
+export const AMENDMENT_TYPE_LABELS: Record<AmendmentType, string> = {
+  BINH_THUONG: "Văn bản mới",
+  DINH_CHINH: "Văn bản đính chính",
+  THAY_THE: "Văn bản thay thế",
+  THU_HOI: "Văn bản thu hồi",
+};
+
+export const VERSION_APPROVAL_STATUSES = {
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  RETURNED: "RETURNED",
+  SUPERSEDED_LOCKED: "SUPERSEDED_LOCKED",
+} as const;
+
+export type VersionApprovalStatus =
+  (typeof VERSION_APPROVAL_STATUSES)[keyof typeof VERSION_APPROVAL_STATUSES];
+
+export const VERSION_APPROVAL_LABELS: Record<VersionApprovalStatus, string> = {
+  PENDING: "Chờ duyệt",
+  APPROVED: "Đã duyệt",
+  RETURNED: "Đã trả lại",
+  SUPERSEDED_LOCKED: "Đã khóa (có bản mới)",
+};
+
+export const REVIEW_STATUSES = {
+  PENDING: "PENDING",
+  PASSED: "PASSED",
+  ISSUES_FOUND: "ISSUES_FOUND",
+} as const;
+
+export type ReviewStatus = (typeof REVIEW_STATUSES)[keyof typeof REVIEW_STATUSES];
+
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  PENDING: "Chưa rà soát",
+  PASSED: "Đạt yêu cầu",
+  ISSUES_FOUND: "Có điểm cần sửa",
+};
+
+export const DISPATCH_STATUSES = {
+  CHUA_GUI: "CHUA_GUI",
+  DA_GUI: "DA_GUI",
+  GUI_THAT_BAI: "GUI_THAT_BAI",
+} as const;
+
+export type DispatchStatus =
+  (typeof DISPATCH_STATUSES)[keyof typeof DISPATCH_STATUSES];
+
+export const DISPATCH_STATUS_LABELS: Record<DispatchStatus, string> = {
+  CHUA_GUI: "Chưa phát hành",
+  DA_GUI: "Đã phát hành",
+  GUI_THAT_BAI: "Gửi thất bại",
+};
+
 export interface NavItem {
   href: string;
   label: string;

@@ -10,7 +10,7 @@ import {
   scanConfidentialityLocally,
 } from "@/services/security/confidentialityScanner";
 import {
-  canAccessSchoolWideDocs,
+  canAccessOutgoingDocument,
   canRegisterIncomingDocs,
   hasAnyRole,
 } from "@/services/security/policyGuard";
@@ -147,16 +147,15 @@ export async function POST(request: Request) {
     } else if (ownerEntityType === "outgoing_documents") {
       const { data: outDoc } = await admin
         .from("outgoing_documents")
-        .select("id, created_by")
+        .select(
+          "id, created_by, content_reviewer_id, format_reviewer_id, approver_id"
+        )
         .eq("id", ownerEntityId)
         .maybeSingle();
       if (!outDoc) {
         return apiError("Không tìm thấy hồ sơ công văn đi.", 404);
       }
-      if (
-        outDoc.created_by !== auth.ctx.user.id &&
-        !canAccessSchoolWideDocs(auth.ctx)
-      ) {
+      if (!canAccessOutgoingDocument(auth.ctx, outDoc)) {
         return apiError(
           "Bạn không có quyền gắn tệp cho hồ sơ công văn đi này.",
           403

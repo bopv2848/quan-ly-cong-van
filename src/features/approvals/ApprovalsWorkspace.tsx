@@ -1,14 +1,22 @@
 "use client";
 
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Send } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { INCOMING_STATUSES, TASK_STATUSES } from "@/constants/statuses";
+import {
+  INCOMING_STATUSES,
+  OUTGOING_DOC_TYPE_LABELS,
+  OUTGOING_STATUS_LABELS,
+  OUTGOING_STATUS_TONES,
+  TASK_STATUSES,
+} from "@/constants/statuses";
 import type {
   Department,
   IncomingDocument,
+  OutgoingDocument,
   TaskItem,
 } from "@/types/domain.types";
 import { formatDateVN } from "@/utils/dateVietnam";
@@ -29,9 +37,10 @@ export function ApprovalsWorkspace({
   canDispatch,
 }: ApprovalsWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<
-    "CHO_DUYET" | "CHO_CHUYEN_GIAO" | "GIA_HAN"
+    "CHO_DUYET" | "CHO_CHUYEN_GIAO" | "GIA_HAN" | "CHO_DUYET_DI"
   >("CHO_DUYET");
   const [docs, setDocs] = useState<IncomingDocument[]>([]);
+  const [outgoingDocs, setOutgoingDocs] = useState<OutgoingDocument[]>([]);
   const [extensionTasks, setExtensionTasks] = useState<TaskItem[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<ApprovalUserOption[]>([]);
@@ -41,19 +50,24 @@ export function ApprovalsWorkspace({
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [docsRes, tasksRes, metaRes] = await Promise.all([
+      const [docsRes, outgoingRes, tasksRes, metaRes] = await Promise.all([
         fetch("/api/incoming-docs"),
+        fetch("/api/outgoing-docs?awaiting_approval=1"),
         fetch(`/api/tasks?status=${TASK_STATUSES.DE_NGHI_GIA_HAN}`),
         fetch("/api/metadata/options"),
       ]);
-      const [docsJson, tasksJson, metaJson] = await Promise.all([
+      const [docsJson, outgoingJson, tasksJson, metaJson] = await Promise.all([
         docsRes.json(),
+        outgoingRes.json(),
         tasksRes.json(),
         metaRes.json(),
       ]);
 
       if (docsJson.success) {
         setDocs((docsJson.data.items ?? []) as IncomingDocument[]);
+      }
+      if (outgoingJson.success) {
+        setOutgoingDocs((outgoingJson.data.documents ?? []) as OutgoingDocument[]);
       }
       if (tasksJson.success) {
         setExtensionTasks((tasksJson.data ?? []) as TaskItem[]);
@@ -156,6 +170,17 @@ export function ApprovalsWorkspace({
         >
           Đề nghị gia hạn chờ duyệt ({extensionTasks.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("CHO_DUYET_DI")}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+            activeTab === "CHO_DUYET_DI"
+              ? "bg-brand-navy text-white"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Công văn đi chờ duyệt ({outgoingDocs.length})
+        </button>
       </div>
 
       {loading ? (
@@ -205,6 +230,50 @@ export function ApprovalsWorkspace({
                 canDispatch={canDispatch}
                 onUpdated={loadAll}
               />
+            ))}
+          </div>
+        )
+      ) : activeTab === "CHO_DUYET_DI" ? (
+        outgoingDocs.length === 0 ? (
+          <EmptyState
+            icon={<Send className="h-6 w-6" />}
+            title="Không có công văn đi nào đang chờ duyệt"
+            description="Khi bộ phận trình dự thảo công văn đi đạt thể thức NĐ 30, hồ sơ sẽ hiển thị tại đây."
+          />
+        ) : (
+          <div className="space-y-3">
+            {outgoingDocs.map((outDoc) => (
+              <div
+                key={outDoc.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge
+                      label={OUTGOING_DOC_TYPE_LABELS[outDoc.doc_type]}
+                      tone="sky"
+                    />
+                    <StatusBadge
+                      label={OUTGOING_STATUS_LABELS[outDoc.workflow_status]}
+                      tone={OUTGOING_STATUS_TONES[outDoc.workflow_status]}
+                    />
+                    <span className="text-xs font-medium text-slate-500">
+                      Phiên bản v{outDoc.current_version?.version_number ?? 1}
+                    </span>
+                  </div>
+                  <p className="font-bold text-slate-900">{outDoc.title_summary}</p>
+                  <p className="text-xs text-slate-600">
+                    Người soạn: <strong>{outDoc.creator?.full_name ?? "Cán bộ"}</strong>{" "}
+                    • Cập nhật: {formatDateVN(outDoc.updated_at)}
+                  </p>
+                </div>
+                <Link
+                  href={`/cong-van-di/${outDoc.id}`}
+                  className="rounded-lg bg-brand-navy px-4 py-2 text-xs font-semibold text-white hover:bg-brand-navy-hover"
+                >
+                  Xem bản A4 & Duyệt
+                </Link>
+              </div>
             ))}
           </div>
         )

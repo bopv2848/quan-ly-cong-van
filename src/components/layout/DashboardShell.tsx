@@ -24,6 +24,7 @@ import { NAV_ITEMS, type NavItem } from "@/constants/statuses";
 import { createSupabaseBrowserClient } from "@/services/supabase/client";
 import type { CurrentUserContext } from "@/types/domain.types";
 import { cn } from "@/utils/cn";
+import { NotificationBell } from "./NotificationBell";
 
 const ICON_MAP: Record<NavItem["iconName"], typeof LayoutDashboard> = {
   LayoutDashboard,
@@ -148,6 +149,7 @@ export function DashboardShell({
         </div>
 
         <div className="space-y-2">
+          <NotificationBell />
           <Link
             href="/doi-mat-khau"
             onClick={() => setMobileOpen(false)}
@@ -172,11 +174,11 @@ export function DashboardShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-surface">
-      <aside className="hidden w-68 shrink-0 lg:block">{sidebarContent}</aside>
+    <div className="flex min-h-screen bg-surface print:block print:bg-white">
+      <aside className="no-print hidden w-68 shrink-0 lg:block">{sidebarContent}</aside>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
           <div className="w-72 shrink-0">{sidebarContent}</div>
           <button
             type="button"
@@ -187,8 +189,8 @@ export function DashboardShell({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
           <div className="flex items-center gap-2.5">
             <Image
               src="/images/logo-thcs-tan-hai.png"
@@ -201,21 +203,24 @@ export function DashboardShell({
               {schoolName}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="rounded-lg border border-slate-200 p-2 text-slate-700"
-            aria-label="Mở menu"
-          >
-            {mobileOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <NotificationBell compact />
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-700"
+              aria-label="Mở menu"
+            >
+              {mobileOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8 print:m-0 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

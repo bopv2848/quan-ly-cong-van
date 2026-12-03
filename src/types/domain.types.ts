@@ -1,12 +1,19 @@
 import type { DelegationScope, RoleCode } from "@/constants/roles";
 import type {
+  AmendmentType,
   ConfidentialityLevel,
+  DeliveryMode,
+  DispatchStatus,
   IncomingWorkflowStatus,
   NumberingMode,
+  OutgoingDocType,
+  OutgoingWorkflowStatus,
   ReceiveChannel,
+  ReviewStatus,
   TaskStatus,
   TaskSubmissionActionType,
   UrgencyLevel,
+  VersionApprovalStatus,
 } from "@/constants/statuses";
 
 export type DepartmentType =
@@ -275,6 +282,130 @@ export interface TaskItem {
     "id" | "directive_content" | "dispatched_at" | "approved_at"
   > | null;
   submissions?: TaskSubmission[];
+}
+
+export interface DocumentTemplate {
+  id: string;
+  doc_type: OutgoingDocType;
+  display_name: string;
+  symbol_prefix: string;
+  required_fields: string[];
+  page_spec: {
+    paper: string;
+    font: string;
+    fontSizePt: number;
+    marginMm: { top: number; bottom: number; left: number; right: number };
+  };
+  body_template: string;
+  is_active: boolean;
+}
+
+export interface OutgoingContentJson {
+  governing_body: string;
+  school_name: string;
+  locality_name: string;
+  doc_title: string;
+  kinh_gui: string;
+  legal_bases: string;
+  body_paragraphs: string[];
+  signer_title: string;
+  signer_name: string;
+  issue_date_text?: string;
+}
+
+export interface OutgoingReviewFinding {
+  id: string;
+  source: "ND30_RULE" | "AI_ASSISTANT" | "REVIEWER";
+  category: "CONTENT" | "FORMAT";
+  severity: "ERROR" | "WARNING";
+  location: string;
+  reason: string;
+  suggestion: string;
+}
+
+export interface OutgoingVersion {
+  id: string;
+  outgoing_document_id: string;
+  version_number: number;
+  content_json: OutgoingContentJson;
+  draft_file_id: string | null;
+  appendix_file_ids: string[];
+  recipients_snapshot: string[];
+  content_review_status: ReviewStatus;
+  format_review_status: ReviewStatus;
+  review_findings: OutgoingReviewFinding[];
+  approval_status: VersionApprovalStatus;
+  approval_reason: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  approver?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  creator?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+}
+
+export interface OutgoingDispatch {
+  id: string;
+  outgoing_document_id: string;
+  approved_version_id: string;
+  signing_method: "KY_GIAY" | "KY_SO_NGOAI_HE_THONG";
+  signed_verified_by: string | null;
+  signed_at: string | null;
+  sealed_at: string | null;
+  dispatch_channel: string | null;
+  dispatch_status: DispatchStatus;
+  failure_reason: string | null;
+  evidence_file_ids: string[];
+  dispatched_at: string | null;
+  dispatched_by: string | null;
+  idempotency_key: string;
+  created_at: string;
+  updated_at: string;
+  signed_verifier?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  dispatcher?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+}
+
+export interface OutgoingDocument {
+  id: string;
+  registry_year: number;
+  linked_incoming_id: string | null;
+  linked_task_id: string | null;
+  doc_type: OutgoingDocType;
+  template_id: string | null;
+  title_summary: string;
+  intended_recipients: string[];
+  delivery_mode: DeliveryMode;
+  content_reviewer_id: string | null;
+  format_reviewer_id: string | null;
+  approver_id: string | null;
+  current_version_id: string | null;
+  approved_version_id: string | null;
+  workflow_status: OutgoingWorkflowStatus;
+  official_number: number | null;
+  official_symbol: string | null;
+  official_symbol_normalized: string | null;
+  issued_date: string | null;
+  amendment_type: AmendmentType;
+  related_outgoing_id: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  creator?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  content_reviewer?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  format_reviewer?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  approver?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  current_version?: OutgoingVersion | null;
+  linked_incoming?: Pick<
+    IncomingDocument,
+    "id" | "incoming_number" | "official_symbol" | "summary"
+  > | null;
+  related_outgoing?: {
+    id: string;
+    official_symbol: string | null;
+    title_summary: string;
+    amendment_type: AmendmentType;
+  } | null;
 }
 
 export type ApiResult<T> = ApiSuccess<T> | ApiFailure;

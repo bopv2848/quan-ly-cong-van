@@ -157,6 +157,55 @@ export function canDispatchDirective(ctx: CurrentUserContext): boolean {
   return getDirectiveApprovalAuthority(ctx).allowed;
 }
 
+export function getOutgoingSigningAuthority(ctx: CurrentUserContext): {
+  allowed: boolean;
+  delegationId: string | null;
+} {
+  if (!ctx.canViewBusinessDocs) {
+    return { allowed: false, delegationId: null };
+  }
+  if (hasAnyRole(ctx, [ROLE_CODES.HIEU_TRUONG])) {
+    return { allowed: true, delegationId: null };
+  }
+  if (hasAnyRole(ctx, [ROLE_CODES.PHO_HIEU_TRUONG])) {
+    const activeDelegation = ctx.activeDelegations.find(
+      (d) => d.scope_type === "KY_THAY_VAN_BAN" && !d.is_revoked
+    );
+    if (activeDelegation) {
+      return { allowed: true, delegationId: activeDelegation.id };
+    }
+  }
+  return { allowed: false, delegationId: null };
+}
+
+export function canDispatchOutgoingDocs(ctx: CurrentUserContext): boolean {
+  if (!ctx.canViewBusinessDocs) return false;
+  return hasAnyRole(ctx, [
+    ROLE_CODES.VAN_THU,
+    ROLE_CODES.HIEU_TRUONG,
+    ROLE_CODES.QUAN_TRI_NGHIEP_VU,
+  ]);
+}
+
+export function canAccessOutgoingDocument(
+  ctx: CurrentUserContext,
+  doc: {
+    created_by: string;
+    content_reviewer_id: string | null;
+    format_reviewer_id: string | null;
+    approver_id: string | null;
+  }
+): boolean {
+  if (!ctx.canViewBusinessDocs) return false;
+  if (canAccessSchoolWideDocs(ctx)) return true;
+  return (
+    doc.created_by === ctx.user.id ||
+    doc.content_reviewer_id === ctx.user.id ||
+    doc.format_reviewer_id === ctx.user.id ||
+    doc.approver_id === ctx.user.id
+  );
+}
+
 export interface DocumentAccessQueryClient {
   from: ReturnType<typeof createSupabaseAdminClient>["from"];
 }
@@ -234,6 +283,23 @@ export async function canAccessDocumentFile(
     return (task.coordinating_department_ids ?? []).some((deptId: string) =>
       ctx.departmentIds.includes(deptId)
     );
+  }
+
+  if (
+    file.owner_entity_type === "outgoing_documents" &&
+    file.owner_entity_id
+  ) {
+    const client = await getClient();
+    const { data: outDoc } = await client
+      .from("outgoing_documents")
+      .select(
+        "created_by, content_reviewer_id, format_reviewer_id, approver_id"
+      )
+      .eq("id", file.owner_entity_id)
+      .maybeSingle();
+
+    if (!outDoc) return false;
+    return canAccessOutgoingDocument(ctx, outDoc);
   }
 
   return false;

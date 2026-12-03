@@ -9,18 +9,20 @@ import type {
   SchoolSettings,
 } from "@/types/domain.types";
 import { cn } from "@/utils/cn";
+import { BackupPanel } from "./BackupPanel";
 import { DelegationsPanel } from "./DelegationsPanel";
 import { DepartmentsPanel } from "./DepartmentsPanel";
 import { SchoolSettingsPanel } from "./SchoolSettingsPanel";
 import { UsersRolesPanel, type UserWithRoles } from "./UsersRolesPanel";
 
-type AdminTab = "settings" | "departments" | "users" | "delegations";
+type AdminTab = "settings" | "departments" | "users" | "delegations" | "backup";
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: "settings", label: "Cấu hình trường & Bộ đếm số" },
   { id: "departments", label: "Cơ cấu bộ phận & 6 Tổ" },
   { id: "users", label: "Tài khoản & Đa vai trò" },
   { id: "delegations", label: "Ủy quyền có thời hạn" },
+  { id: "backup", label: "Sao lưu & Kiểm tra phục hồi" },
 ];
 
 export function AdminWorkspace() {
@@ -115,6 +117,7 @@ export function AdminWorkspace() {
               onRefresh={loadAll}
             />
           ) : null}
+          {activeTab === "backup" ? <BackupPanel /> : null}
         </>
       )}
     </div>

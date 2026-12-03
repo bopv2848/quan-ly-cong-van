@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/security/access-control.test.ts tests/security/file-idor-and-validation.test.ts tests/security/confidentiality-extractor.test.ts"
+    "seed:demo": "tsx supabase/seed/seed_thcs_tan_hai.ts",
+    "seed:clean-test": "tsx supabase/seed/seed_thcs_tan_hai.ts --clean-test",
+    "test": "node --import tsx --test tests/security/access-control.test.ts tests/security/file-idor-and-validation.test.ts tests/security/confidentiality-extractor.test.ts tests/security/outgoing-workflow.test.ts tests/security/phase4-reports-and-search.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -16,6 +18,8 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
+    "docx": "^9.16.2",
+    "exceljs": "^4.4.0",
     "lucide-react": "^0.487.0",
     "next": "^15.3.0",
     "react": "^19.1.0",

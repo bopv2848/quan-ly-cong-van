@@ -297,73 +297,90 @@ export function SchoolSettingsPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {initialCounters.map((counter) => {
-                const draft = counterDrafts[counter.id] ?? {
-                  last_number: counter.last_number,
-                  symbol_pattern: counter.symbol_pattern,
-                };
-                const nextSeq = formatDocSequence(draft.last_number + 1);
-                const preview = draft.symbol_pattern
-                  .replace("{num}", nextSeq)
-                  .replace("{school}", symbolCode || "THCSTH");
+              {initialCounters
+                .filter((c) => c.counter_group_key !== "SO_DEN")
+                .map((counter) => {
+                  const draft = counterDrafts[counter.id] ?? {
+                    last_number: counter.last_number,
+                    symbol_pattern: counter.symbol_pattern,
+                  };
+                  const nextSeq = formatDocSequence(draft.last_number + 1);
+                  const preview = draft.symbol_pattern
+                    .replace("{num}", nextSeq)
+                    .replace("{school}", symbolCode || "THCSTH");
 
-                return (
-                  <tr key={counter.id}>
-                    <td className="px-3 py-2.5 font-medium text-slate-900">
-                      {counter.doc_type_label}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <input
-                        type="text"
-                        value={draft.symbol_pattern}
-                        onChange={(e) =>
-                          setCounterDrafts((prev) => ({
-                            ...prev,
-                            [counter.id]: {
-                              ...draft,
-                              symbol_pattern: e.target.value,
-                            },
-                          }))
-                        }
-                        className="w-40 rounded border border-slate-300 px-2 py-1 text-xs"
-                      />
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <input
-                        type="number"
-                        min={0}
-                        value={draft.last_number}
-                        onChange={(e) =>
-                          setCounterDrafts((prev) => ({
-                            ...prev,
-                            [counter.id]: {
-                              ...draft,
-                              last_number: Number(e.target.value),
-                            },
-                          }))
-                        }
-                        className="w-24 rounded border border-slate-300 px-2 py-1 text-xs"
-                      />
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-xs font-semibold text-brand-navy">
-                      {preview}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleSaveCounter(counter)}
-                        disabled={savingCounterId === counter.id}
-                        className="rounded border border-brand-navy/30 px-3 py-1 text-xs font-medium text-brand-navy hover:bg-brand-navy/5 disabled:opacity-50"
-                      >
-                        {savingCounterId === counter.id ? "Đang lưu" : "Lưu số"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr key={counter.id}>
+                      <td className="px-3 py-2.5 font-medium text-slate-900">
+                        {counter.doc_type_label}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="text"
+                          value={draft.symbol_pattern}
+                          onChange={(e) =>
+                            setCounterDrafts((prev) => ({
+                              ...prev,
+                              [counter.id]: {
+                                ...draft,
+                                symbol_pattern: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-40 rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.last_number}
+                          onChange={(e) =>
+                            setCounterDrafts((prev) => ({
+                              ...prev,
+                              [counter.id]: {
+                                ...draft,
+                                last_number: Number(e.target.value),
+                              },
+                            }))
+                          }
+                          className="w-24 rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-xs font-semibold text-brand-navy">
+                        {preview}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveCounter(counter)}
+                          disabled={savingCounterId === counter.id}
+                          className="rounded border border-brand-navy/30 px-3 py-1 text-xs font-medium text-brand-navy hover:bg-brand-navy/5 disabled:opacity-50"
+                        >
+                          {savingCounterId === counter.id ? "Đang lưu" : "Lưu số"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>
+
+        {initialCounters.some((c) => c.counter_group_key === "SO_DEN") ? (
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <span className="font-semibold text-brand-navy">
+              Bộ đếm Sổ công văn đến:
+            </span>{" "}
+            {initialCounters
+              .filter((c) => c.counter_group_key === "SO_DEN")
+              .map(
+                (c) =>
+                  `Số hiện tại ${formatDocSequence(c.last_number)} (số đến kế tiếp ${formatDocSequence(c.last_number + 1)})`
+              )
+              .join(", ")}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -1,14 +1,30 @@
-import { BookOpen } from "lucide-react";
-import { BusinessModulePlaceholder } from "@/components/common/BusinessModulePlaceholder";
+import { AccessDeniedCard } from "@/components/common/AccessDeniedCard";
+import { PageHeader } from "@/components/common/PageHeader";
+import { BooksWorkspace } from "@/features/reports-books/BooksWorkspace";
+import { getCurrentUserContext } from "@/services/security/policyGuard";
 
-export default function SoVanBanPage() {
+export default async function SoVanBanPage() {
+  const ctx = await getCurrentUserContext();
+
+  if (!ctx || !ctx.canViewBusinessDocs) {
+    return (
+      <>
+        <PageHeader
+          title="Sổ văn bản và báo cáo"
+          description="Tra cứu Sổ công văn đến, Sổ công văn đi, thống kê tỷ lệ hoàn thành đúng hạn và xuất Excel có khung ký nhận."
+        />
+        <AccessDeniedCard message="Tài khoản Quản trị kỹ thuật mặc định không được phép xem sổ văn bản nghiệp vụ trừ khi được Ban Giám hiệu cấp quyền tường minh." />
+      </>
+    );
+  }
+
   return (
-    <BusinessModulePlaceholder
-      title="Sổ văn bản và báo cáo"
-      description="Tra cứu Sổ công văn đến, Sổ công văn đi, thống kê tỷ lệ hoàn thành đúng hạn và xuất Excel có khung ký nhận."
-      stageLabel="Giai đoạn 4"
-      plannedFeatures="Bao gồm: lọc theo năm/loại/trạng thái/bộ phận, xuất file .xlsx Sổ đến – Sổ đi – Bảng theo dõi chuẩn Phụ lục IV NĐ 30 và chế độ in sổ có khung ký nhận."
-      icon={<BookOpen className="h-6 w-6" />}
-    />
+    <>
+      <PageHeader
+        title="Sổ văn bản và báo cáo"
+        description="Sổ đăng ký văn bản đến, Sổ đăng ký văn bản đi chuẩn Phụ lục IV NĐ 30/2020/NĐ-CP, thống kê đúng hạn và xuất Excel có khung ký nhận."
+      />
+      <BooksWorkspace />
+    </>
   );
 }
