@@ -1,5 +1,13 @@
 import type { DelegationScope, RoleCode } from "@/constants/roles";
-import type { ConfidentialityLevel, NumberingMode } from "@/constants/statuses";
+import type {
+  ConfidentialityLevel,
+  IncomingWorkflowStatus,
+  NumberingMode,
+  ReceiveChannel,
+  TaskStatus,
+  TaskSubmissionActionType,
+  UrgencyLevel,
+} from "@/constants/statuses";
 
 export type DepartmentType =
   | "BGH"
@@ -120,6 +128,153 @@ export interface ApiFailure {
   success: false;
   error: string;
   details?: unknown;
+}
+
+export interface AiExtractedRequirement {
+  title: string;
+  detail: string;
+  page_ref: string;
+  section_ref: string;
+  needs_verification: boolean;
+}
+
+export interface AiDepartmentSuggestion {
+  department_code: string;
+  department_name: string;
+  role: "CHU_TRI" | "PHOI_HOP";
+  reason: string;
+}
+
+export interface AiExtractionPayload {
+  summary: string;
+  school_scope: string;
+  source_deadline_text: string | null;
+  source_deadline_date: string | null;
+  suggested_internal_deadline_date: string | null;
+  requirements: AiExtractedRequirement[];
+  suggested_departments: AiDepartmentSuggestion[];
+  suggested_directive: string;
+  missing_appendix_suspected: boolean;
+  scan_quality_warning: string | null;
+  warning_flags: string[];
+}
+
+export interface DocumentExtraction {
+  id: string;
+  incoming_document_id: string;
+  provider: "GEMINI" | "MOCK" | "MANUAL";
+  raw_text_by_page: Array<{ page: number; text: string }>;
+  structured_payload: AiExtractionPayload;
+  has_unverified_flags: boolean;
+  is_confirmed_by_clerk: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface IncomingDocument {
+  id: string;
+  registry_year: number;
+  incoming_number: number | null;
+  official_symbol: string | null;
+  issuing_agency: string;
+  issued_date: string | null;
+  doc_type: string;
+  summary: string;
+  urgency_level: UrgencyLevel;
+  confidentiality_level: ConfidentialityLevel;
+  is_ai_blocked: boolean;
+  receive_channel: ReceiveChannel;
+  received_at: string;
+  sender_verification_status:
+    | "CHO_KIEM_TRA"
+    | "DA_KIEM_TRA"
+    | "DA_XAC_NHAN_NOI_GUI";
+  duplicate_suspected_of_id: string | null;
+  duplicate_resolution_reason: string | null;
+  missing_appendix_flag: boolean;
+  source_deadline_text: string | null;
+  source_deadline_date: string | null;
+  primary_file_id: string | null;
+  appendix_file_ids: string[];
+  workflow_status: IncomingWorkflowStatus;
+  registered_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApprovalDirective {
+  id: string;
+  incoming_document_id: string;
+  submitted_by: string;
+  submitted_at: string;
+  due_present_at: string | null;
+  is_late_presentation: boolean;
+  approved_by: string | null;
+  delegation_id: string | null;
+  approved_at: string | null;
+  directive_content: string | null;
+  is_for_info_only: boolean;
+  return_reason: string | null;
+  dispatched_at: string | null;
+  dispatched_by: string | null;
+  created_at: string;
+  submitter?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  approver?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+}
+
+export interface TaskSubmission {
+  id: string;
+  task_id: string;
+  action_type: TaskSubmissionActionType;
+  note: string | null;
+  requested_new_deadline: string | null;
+  attachment_file_ids: string[];
+  actor_id: string;
+  created_at: string;
+  actor?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  attachments?: DocumentFile[];
+}
+
+export interface TaskItem {
+  id: string;
+  incoming_document_id: string;
+  directive_id: string;
+  title: string;
+  description: string;
+  assignment_reason: string | null;
+  lead_department_id: string;
+  coordinating_department_ids: string[];
+  cc_user_ids: string[];
+  verifier_user_id: string;
+  external_deadline_date: string | null;
+  internal_deadline_date: string;
+  required_deliverable: string;
+  status: TaskStatus;
+  acknowledged_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  lead_department?: Pick<Department, "id" | "code" | "name" | "type"> | null;
+  coordinating_departments?: Array<
+    Pick<Department, "id" | "code" | "name" | "type">
+  >;
+  verifier?: Pick<UserProfile, "id" | "full_name" | "position_title"> | null;
+  incoming_document?: Pick<
+    IncomingDocument,
+    | "id"
+    | "incoming_number"
+    | "official_symbol"
+    | "issuing_agency"
+    | "summary"
+    | "urgency_level"
+    | "source_deadline_date"
+    | "workflow_status"
+  > | null;
+  directive?: Pick<
+    ApprovalDirective,
+    "id" | "directive_content" | "dispatched_at" | "approved_at"
+  > | null;
+  submissions?: TaskSubmission[];
 }
 
 export type ApiResult<T> = ApiSuccess<T> | ApiFailure;

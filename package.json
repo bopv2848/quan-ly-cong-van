@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/security/access-control.test.ts tests/security/file-idor-and-validation.test.ts tests/security/confidentiality-extractor.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

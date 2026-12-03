@@ -3,7 +3,11 @@ import {
   ROLE_CODES,
   type RoleCode,
 } from "@/constants/roles";
-import { isSupabaseConfigured } from "@/services/supabase/config";
+import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import {
+  isServiceRoleConfigured,
+  isSupabaseConfigured,
+} from "@/services/supabase/config";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import type {
   CurrentUserContext,
@@ -114,20 +118,71 @@ export function canAccessSchoolWideDocs(ctx: CurrentUserContext): boolean {
   ]);
 }
 
+export function canRegisterIncomingDocs(ctx: CurrentUserContext): boolean {
+  if (!ctx.canViewBusinessDocs) return false;
+  return hasAnyRole(ctx, [
+    ROLE_CODES.VAN_THU,
+    ROLE_CODES.HIEU_TRUONG,
+    ROLE_CODES.PHO_HIEU_TRUONG,
+    ROLE_CODES.QUAN_TRI_NGHIEP_VU,
+  ]);
+}
+
+export function getDirectiveApprovalAuthority(ctx: CurrentUserContext): {
+  allowed: boolean;
+  delegationId: string | null;
+} {
+  if (!ctx.canViewBusinessDocs) {
+    return { allowed: false, delegationId: null };
+  }
+  if (hasAnyRole(ctx, [ROLE_CODES.HIEU_TRUONG])) {
+    return { allowed: true, delegationId: null };
+  }
+  if (hasAnyRole(ctx, [ROLE_CODES.PHO_HIEU_TRUONG])) {
+    const activeDelegation = ctx.activeDelegations.find(
+      (d) => d.scope_type === "DUYET_CHI_DAO" && !d.is_revoked
+    );
+    if (activeDelegation) {
+      return { allowed: true, delegationId: activeDelegation.id };
+    }
+  }
+  return { allowed: false, delegationId: null };
+}
+
+export function canDispatchDirective(ctx: CurrentUserContext): boolean {
+  if (!ctx.canViewBusinessDocs) return false;
+  if (hasAnyRole(ctx, [ROLE_CODES.HIEU_TRUONG, ROLE_CODES.VAN_THU])) {
+    return true;
+  }
+  return getDirectiveApprovalAuthority(ctx).allowed;
+}
+
+export interface DocumentAccessQueryClient {
+  from: ReturnType<typeof createSupabaseAdminClient>["from"];
+}
+
 export async function canAccessDocumentFile(
   ctx: CurrentUserContext,
-  file: DocumentFile
+  file: DocumentFile,
+  clientOverride?: DocumentAccessQueryClient
 ): Promise<boolean> {
   if (!ctx.canViewBusinessDocs) return false;
   if (file.uploaded_by === ctx.user.id) return true;
   if (canAccessSchoolWideDocs(ctx)) return true;
 
+  const getClient = async (): Promise<DocumentAccessQueryClient> => {
+    if (clientOverride) return clientOverride;
+    return isServiceRoleConfigured()
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+  };
+
   if (
     file.owner_entity_type === "incoming_documents" &&
     file.owner_entity_id
   ) {
-    const supabase = await createSupabaseServerClient();
-    const { data: incoming } = await supabase
+    const client = await getClient();
+    const { data: incoming } = await client
       .from("incoming_documents")
       .select("id, workflow_status")
       .eq("id", file.owner_entity_id)
@@ -142,7 +197,7 @@ export async function canAccessDocumentFile(
       return false;
     }
 
-    const { data: tasks } = await supabase
+    const { data: tasks } = await client
       .from("tasks")
       .select("lead_department_id, coordinating_department_ids, cc_user_ids, verifier_user_id")
       .eq("incoming_document_id", incoming.id);
@@ -155,6 +210,30 @@ export async function canAccessDocumentFile(
         ctx.departmentIds.includes(deptId)
       );
     });
+  }
+
+  if (file.owner_entity_type === "tasks" && file.owner_entity_id) {
+    const client = await getClient();
+    const { data: task } = await client
+      .from("tasks")
+      .select(
+        "lead_department_id, coordinating_department_ids, cc_user_ids, verifier_user_id, directive:approval_directives(dispatched_at)"
+      )
+      .eq("id", file.owner_entity_id)
+      .maybeSingle();
+
+    if (!task) return false;
+    const directive = Array.isArray(task.directive)
+      ? task.directive[0]
+      : task.directive;
+    if (!directive?.dispatched_at) return false;
+
+    if (task.verifier_user_id === ctx.user.id) return true;
+    if ((task.cc_user_ids ?? []).includes(ctx.user.id)) return true;
+    if (ctx.departmentIds.includes(task.lead_department_id)) return true;
+    return (task.coordinating_department_ids ?? []).some((deptId: string) =>
+      ctx.departmentIds.includes(deptId)
+    );
   }
 
   return false;

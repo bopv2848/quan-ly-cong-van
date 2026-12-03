@@ -45,3 +45,21 @@ export async function createPrivateSignedUrl(
 
   return data.signedUrl;
 }
+
+export async function downloadPrivateDocumentBuffer(
+  bucketPath: string
+): Promise<Buffer> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage
+    .from(PRIVATE_BUCKET_NAME)
+    .download(bucketPath);
+
+  if (error || !data) {
+    throw new Error(
+      `Không thể đọc tệp từ kho riêng tư: ${error?.message ?? "Lỗi không xác định"}`
+    );
+  }
+
+  const arrayBuffer = await data.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}

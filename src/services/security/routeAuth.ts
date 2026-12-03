@@ -11,11 +11,56 @@ import {
 import type { CurrentUserContext } from "@/types/domain.types";
 import { apiError } from "@/utils/apiResponse";
 
-type GuardResult =
+export type GuardResult =
   | { ok: true; ctx: CurrentUserContext }
   | { ok: false; response: NextResponse };
 
-export async function guardAuthenticated(): Promise<GuardResult> {
+export function evaluateAuthenticatedGuard(
+  ctx: CurrentUserContext | null,
+  options?: { allowPendingPasswordChange?: boolean }
+): GuardResult {
+  if (!ctx) {
+    return {
+      ok: false,
+      response: apiError("Bạn cần đăng nhập để thực hiện thao tác này.", 401),
+    };
+  }
+
+  if (!options?.allowPendingPasswordChange && ctx.mustChangePassword) {
+    return {
+      ok: false,
+      response: apiError(
+        "Bạn cần đổi mật khẩu lần đầu trước khi sử dụng hệ thống.",
+        403
+      ),
+    };
+  }
+
+  return { ok: true, ctx };
+}
+
+export function evaluateBusinessGuard(
+  ctx: CurrentUserContext | null
+): GuardResult {
+  const auth = evaluateAuthenticatedGuard(ctx);
+  if (!auth.ok) return auth;
+
+  if (!auth.ctx.canViewBusinessDocs) {
+    return {
+      ok: false,
+      response: apiError(
+        "Tài khoản Quản trị kỹ thuật chưa được cấp quyền xem dữ liệu công văn nghiệp vụ.",
+        403
+      ),
+    };
+  }
+
+  return auth;
+}
+
+export async function guardAuthenticated(options?: {
+  allowPendingPasswordChange?: boolean;
+}): Promise<GuardResult> {
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
@@ -27,14 +72,7 @@ export async function guardAuthenticated(): Promise<GuardResult> {
   }
 
   const ctx = await getCurrentUserContext();
-  if (!ctx) {
-    return {
-      ok: false,
-      response: apiError("Bạn cần đăng nhập để thực hiện thao tác này.", 401),
-    };
-  }
-
-  return { ok: true, ctx };
+  return evaluateAuthenticatedGuard(ctx, options);
 }
 
 export async function guardAdminAccess(
@@ -67,20 +105,18 @@ export async function guardAdminAccess(
 }
 
 export async function guardBusinessAccess(): Promise<GuardResult> {
-  const auth = await guardAuthenticated();
-  if (!auth.ok) return auth;
-
-  if (!auth.ctx.canViewBusinessDocs) {
+  if (!isSupabaseConfigured()) {
     return {
       ok: false,
       response: apiError(
-        "Tài khoản Quản trị kỹ thuật chưa được cấp quyền xem dữ liệu công văn nghiệp vụ.",
-        403
+        "Chưa cấu hình kết nối Supabase (.env.local).",
+        503
       ),
     };
   }
 
-  return auth;
+  const ctx = await getCurrentUserContext();
+  return evaluateBusinessGuard(ctx);
 }
 
 export function canEditCounters(ctx: CurrentUserContext): boolean {

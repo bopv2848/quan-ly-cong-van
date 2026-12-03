@@ -12,6 +12,7 @@ import {
 } from "@/services/supabase/storageService";
 import type { DocumentFile } from "@/types/domain.types";
 import { apiError, apiOk } from "@/utils/apiResponse";
+import { isValidUuid } from "@/utils/validators";
 
 export async function GET(
   request: Request,
@@ -25,6 +26,9 @@ export async function GET(
   }
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return apiError("Mã tệp không hợp lệ.", 400);
+  }
   const admin = createSupabaseAdminClient();
   const { data: file, error } = await admin
     .from("document_files")

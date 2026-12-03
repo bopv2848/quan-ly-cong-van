@@ -36,6 +36,11 @@ supabase/.branches/
 # Local AI agent tooling
 .agent/
 
+# Internal planning docs & legacy root assets
+Dac_ta_va_prompt_tao_app_quan_ly_cong_van.md
+quan-ly-cong-van-plan.md
+logo.jpg
+
 # Logs & temporary files
 npm-debug.log*
 yarn-debug.log*
