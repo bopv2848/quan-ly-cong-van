@@ -40,8 +40,20 @@ export async function GET(request: Request) {
     ? yearParam
     : new Date().getFullYear();
   const departmentId = searchParams.get("departmentId")?.trim() || undefined;
+  const fromDate = searchParams.get("fromDate")?.trim() || undefined;
+  const toDate = searchParams.get("toDate")?.trim() || undefined;
+
   if (departmentId && !isValidUuid(departmentId)) {
     return apiError("Mã bộ phận lọc không hợp lệ.", 400);
+  }
+  if (
+    (fromDate && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) ||
+    (toDate && !/^\d{4}-\d{2}-\d{2}$/.test(toDate))
+  ) {
+    return apiError("Khoảng ngày lọc không đúng định dạng YYYY-MM-DD.", 400);
+  }
+  if (fromDate && toDate && fromDate > toDate) {
+    return apiError("Từ ngày không được lớn hơn Đến ngày.", 400);
   }
 
   const admin = createSupabaseAdminClient();
@@ -50,6 +62,8 @@ export async function GET(request: Request) {
     ctx: auth.ctx,
     year,
     departmentId,
+    fromDate,
+    toDate,
   });
 
   const rows =
@@ -62,6 +76,8 @@ export async function GET(request: Request) {
   const buffer = await generateExcelBookBuffer({
     bookType: bookParam,
     year,
+    fromDate,
+    toDate,
     governingBody: data.settings.governingBody,
     schoolName: data.settings.schoolName,
     localityName: data.settings.localityName,
@@ -76,12 +92,18 @@ export async function GET(request: Request) {
     metadata: {
       book: bookParam,
       year,
+      from_date: fromDate ?? null,
+      to_date: toDate ?? null,
       row_count: rows.length,
     },
     ipAddress: extractRequestIp(request.headers),
   });
 
-  const slug = `${bookParam.toLowerCase()}_${year}.xlsx`;
+  const periodSlug =
+    fromDate || toDate
+      ? `${fromDate ?? "dau"}_${toDate ?? "nay"}`
+      : String(year);
+  const slug = `${bookParam.toLowerCase()}_${periodSlug}.xlsx`;
   return new Response(new Uint8Array(buffer), {
     status: 200,
     headers: {

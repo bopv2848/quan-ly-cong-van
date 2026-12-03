@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FileCheck2, Send } from "lucide-react";
 import type { ApprovalDirective, TaskItem } from "@/types/domain.types";
-import { formatDateTimeVN, formatDateVN } from "@/utils/dateVietnam";
+import { formatDateTimeVN, formatDateVN, formatIsoDatesInTextVN } from "@/utils/dateVietnam";
 
 interface IncomingDirectivesHistoryProps {
   canPresentNow: boolean;
@@ -72,7 +72,9 @@ export function IncomingDirectivesHistory({
                 {dir.submitter?.full_name ?? "Văn thư"}
               </p>
               {dir.directive_content ? (
-                <p className="mt-1 text-slate-700">{dir.directive_content}</p>
+                <p className="mt-1 text-slate-700">
+                  {formatIsoDatesInTextVN(dir.directive_content)}
+                </p>
               ) : null}
               {dir.approved_at ? (
                 <p className="mt-1 font-medium text-brand-emerald">

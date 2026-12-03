@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AiExtractionPayload } from "@/types/domain.types";
-import { getTodayIsoVN } from "@/utils/dateVietnam";
+import { formatIsoDatesInTextVN, getTodayIsoVN } from "@/utils/dateVietnam";
 import { callGeminiJson } from "./geminiClient";
 import type { ExtractionContextInput } from "./mockAiAdapter";
 
@@ -85,6 +85,7 @@ export async function runGeminiIncomingExtraction(
     "- Mỗi mục trong requirements bắt buộc nêu đúng page_ref (ví dụ 'Trang 1', 'Trang 2') và section_ref (ví dụ 'Mục II.1', 'Bảng biểu 1').",
     "- missing_appendix_suspected = true chỉ khi văn bản có nhắc phụ lục/biểu mẫu kèm theo mà trường 'Đã đính kèm phụ lục' là 'Chưa có' hoặc trong tệp không thấy phần phụ lục đó.",
     "- Rà soát chính tả tiếng Việt có dấu chuẩn xác (đặc biệt ở summary, title và detail).",
+    "- Mọi ngày tháng xuất hiện bên trong câu văn tiếng Việt (summary, source_deadline_text, requirements[].detail, suggested_directive) PHẢI viết theo đúng thứ tự ngày/tháng/năm dd/mm/yyyy (ví dụ: 30/10/2026); tuyệt đối không viết YYYY-MM-DD trong lời văn. Chỉ 2 trường kỹ thuật source_deadline_date và suggested_internal_deadline_date mới dùng YYYY-MM-DD.",
     "- Về gợi ý phân công (suggested_departments): ưu tiên chọn 1 bộ phận thực thi cụ thể (Tổ chuyên môn, Tổ Văn Phòng, Liên đội hoặc Đoàn Thanh niên nếu có) làm CHU_TRI chính; KHÔNG chọn BGH làm CHU_TRI trừ khi văn bản đích danh chỉ riêng Hiệu trưởng tự thực hiện (vì Ban Giám hiệu là cấp chỉ đạo và nghiệm thu).",
     "- Chỉ chọn department_code nằm đúng trong danh sách bộ phận đang bật sau đây (khớp phạm vi môn học/nghiệp vụ):",
     departmentCatalog,
@@ -130,7 +131,20 @@ summary (string), school_scope (string), source_deadline_text (string|null), sou
     parts,
     timeoutMs: GEMINI_INCOMING_TIMEOUT_MS,
   });
-  const validated = aiPayloadSchema.parse(parsedJson);
+  const rawValidated = aiPayloadSchema.parse(parsedJson);
+  const validated: AiExtractionPayload = {
+    ...rawValidated,
+    summary: formatIsoDatesInTextVN(rawValidated.summary),
+    source_deadline_text: rawValidated.source_deadline_text
+      ? formatIsoDatesInTextVN(rawValidated.source_deadline_text)
+      : null,
+    suggested_directive: formatIsoDatesInTextVN(rawValidated.suggested_directive),
+    requirements: rawValidated.requirements.map((req) => ({
+      ...req,
+      title: formatIsoDatesInTextVN(req.title),
+      detail: formatIsoDatesInTextVN(req.detail),
+    })),
+  };
 
   if (fileTooLarge) {
     const sizeWarning = "Tệp vượt quá giới hạn đọc trực tiếp 15MB; chỉ trích xuất từ siêu dữ liệu.";

@@ -4,6 +4,7 @@ import type {
   AiExtractionPayload,
   Department,
 } from "@/types/domain.types";
+import { formatDateVN } from "@/utils/dateVietnam";
 
 export interface ExtractionContextInput {
   summary: string;
@@ -167,7 +168,7 @@ export function runMockIncomingExtraction(
       title: "Mốc thời hạn thực hiện / báo cáo",
       detail:
         input.sourceDeadlineText ??
-        `Hoàn thành trước ngày ${input.sourceDeadlineDate}`,
+        `Hoàn thành trước ngày ${formatDateVN(input.sourceDeadlineDate)}`,
       page_ref: "Trang 1",
       section_ref: "Phần thời hạn thực hiện",
       needs_verification: true,
@@ -189,7 +190,7 @@ export function runMockIncomingExtraction(
     suggested_departments: suggestedDepartments,
     suggested_directive: `Kính trình Hiệu trưởng giao ${leadName} chủ trì rà soát, triển khai thực hiện nội dung văn bản${
       suggestedInternalDeadlineDate
-        ? ` và hoàn thành trước ngày ${suggestedInternalDeadlineDate}`
+        ? ` và hoàn thành trước ngày ${formatDateVN(suggestedInternalDeadlineDate)}`
         : ""
     }.`,
     missing_appendix_suspected: missingAppendixSuspected,

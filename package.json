@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "seed:demo": "tsx supabase/seed/seed_thcs_tan_hai.ts",
     "seed:clean-test": "tsx supabase/seed/seed_thcs_tan_hai.ts --clean-test",
-    "test": "node --import tsx --test tests/security/access-control.test.ts tests/security/file-idor-and-validation.test.ts tests/security/confidentiality-extractor.test.ts tests/security/outgoing-workflow.test.ts tests/security/phase4-reports-and-search.test.ts"
+    "test": "node --import tsx --test tests/security/access-control.test.ts tests/security/file-idor-and-validation.test.ts tests/security/confidentiality-extractor.test.ts tests/security/outgoing-workflow.test.ts tests/security/phase4-reports-and-search.test.ts tests/security/date-and-approval-helpers.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

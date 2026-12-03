@@ -3,6 +3,7 @@
 import { AlertTriangle, Bot, CheckCircle2, ClipboardPaste, Lock, Sparkles } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { DocumentExtraction } from "@/types/domain.types";
+import { formatIsoDatesInTextVN } from "@/utils/dateVietnam";
 
 interface IncomingExtractionPanelProps {
   latestExt: DocumentExtraction | null;
@@ -148,7 +149,9 @@ export function IncomingExtractionPanel({
                     {req.page_ref} • {req.section_ref}
                   </button>
                 </div>
-                <p className="mt-1 text-slate-700">{req.detail}</p>
+                <p className="mt-1 text-slate-700">
+                  {formatIsoDatesInTextVN(req.detail)}
+                </p>
               </div>
             ))}
           </div>

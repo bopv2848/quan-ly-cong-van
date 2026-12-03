@@ -9,6 +9,7 @@ import type {
   IncomingDocument,
   TaskItem,
 } from "@/types/domain.types";
+import { formatIsoDatesInTextVN } from "@/utils/dateVietnam";
 
 export interface IncomingDetailResponse {
   document: IncomingDocument;
@@ -58,15 +59,19 @@ export function useIncomingDocDetail(docId: string) {
       setIssuedDate(detail.document.issued_date ?? "");
       setSummary(detail.document.summary);
       setSourceDeadlineDate(detail.document.source_deadline_date ?? "");
-      setSourceDeadlineText(detail.document.source_deadline_text ?? "");
+      setSourceDeadlineText(
+        formatIsoDatesInTextVN(detail.document.source_deadline_text)
+      );
       setMissingAppendixFlag(detail.document.missing_appendix_flag);
 
       const latestExt = detail.extractions[0];
       const latestDir = detail.directives[0];
       setProposedDirective(
-        latestDir?.directive_content ??
-          latestExt?.structured_payload?.suggested_directive ??
-          ""
+        formatIsoDatesInTextVN(
+          latestDir?.directive_content ??
+            latestExt?.structured_payload?.suggested_directive ??
+            ""
+        )
       );
       if (detail.document.is_ai_blocked) {
         setAiBlockedBanner(

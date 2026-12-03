@@ -2,6 +2,7 @@
 
 import { Paperclip, Save } from "lucide-react";
 import type { ChangeEvent } from "react";
+import { DateInputVN } from "@/components/common/DateInputVN";
 
 interface IncomingMetaEditorProps {
   canEditAndPresent: boolean;
@@ -99,12 +100,11 @@ export function IncomingMetaEditor({
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 Ngày văn bản
               </label>
-              <input
-                type="date"
+              <DateInputVN
                 disabled={!canEditAndPresent}
                 value={issuedDate}
-                onChange={(e) => onIssuedDateChange(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50"
+                onChange={onIssuedDateChange}
+                ariaLabel="Ngày văn bản"
               />
             </div>
           </div>
@@ -128,12 +128,11 @@ export function IncomingMetaEditor({
             <label className="mb-1 block text-xs font-medium text-slate-600">
               Hạn văn bản nguồn
             </label>
-            <input
-              type="date"
+            <DateInputVN
               disabled={!canEditAndPresent}
               value={sourceDeadlineDate}
-              onChange={(e) => onSourceDeadlineDateChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+              onChange={onSourceDeadlineDateChange}
+              ariaLabel="Hạn văn bản nguồn"
             />
           </div>
           <div>

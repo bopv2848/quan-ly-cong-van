@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DateInputVN } from "@/components/common/DateInputVN";
 import { EmptyState } from "@/components/common/EmptyState";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
@@ -63,15 +64,23 @@ export function IncomingDocsWorkspace({
   const [statusFilter, setStatusFilter] = useState("");
   const [urgencyFilter, setUrgencyFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
 
   const loadDocs = useCallback(async () => {
+    if (fromDate && toDate && fromDate > toDate) {
+      toast.error("Từ ngày không được lớn hơn Đến ngày.");
+      return;
+    }
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (statusFilter) qs.set("status", statusFilter);
       if (urgencyFilter) qs.set("urgency", urgencyFilter);
       if (search.trim()) qs.set("search", search.trim());
+      if (fromDate) qs.set("fromDate", fromDate);
+      if (toDate) qs.set("toDate", toDate);
 
       const res = await fetch(`/api/incoming-docs?${qs.toString()}`);
       const json = await res.json();
@@ -86,7 +95,7 @@ export function IncomingDocsWorkspace({
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, urgencyFilter, search]);
+  }, [statusFilter, urgencyFilter, search, fromDate, toDate]);
 
   useEffect(() => {
     void loadDocs();
@@ -223,6 +232,39 @@ export function IncomingDocsWorkspace({
               </option>
             ))}
           </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-40">
+              <DateInputVN
+                value={fromDate}
+                onChange={setFromDate}
+                placeholder="Từ dd/mm/yyyy"
+                ariaLabel="Lọc từ ngày nhận"
+                className="py-2 text-xs"
+              />
+            </div>
+            <span className="text-xs text-slate-400">–</span>
+            <div className="w-40">
+              <DateInputVN
+                value={toDate}
+                onChange={setToDate}
+                placeholder="Đến dd/mm/yyyy"
+                ariaLabel="Lọc đến ngày nhận"
+                className="py-2 text-xs"
+              />
+            </div>
+            {fromDate || toDate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFromDate("");
+                  setToDate("");
+                }}
+                className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Xóa ngày
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {canRegister ? (

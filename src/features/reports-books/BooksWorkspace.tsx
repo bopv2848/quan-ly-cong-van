@@ -3,7 +3,9 @@
 import { BookOpen, Download, Printer } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DateInputVN } from "@/components/common/DateInputVN";
 import { EmptyState } from "@/components/common/EmptyState";
+import { formatDateVN } from "@/utils/dateVietnam";
 import type {
   BookType,
   IncomingBookRow,
@@ -45,14 +47,22 @@ export function BooksWorkspace() {
   const [activeBook, setActiveBook] = useState<BookType>("SO_DEN");
   const [year, setYear] = useState(currentYear);
   const [departmentId, setDepartmentId] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [data, setData] = useState<BooksResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadBooks = useCallback(async () => {
+    if (fromDate && toDate && fromDate > toDate) {
+      toast.error("Từ ngày không được lớn hơn Đến ngày.");
+      return;
+    }
     setLoading(true);
     try {
       const qs = new URLSearchParams({ year: String(year) });
       if (departmentId) qs.set("departmentId", departmentId);
+      if (fromDate) qs.set("fromDate", fromDate);
+      if (toDate) qs.set("toDate", toDate);
       const res = await fetch(`/api/reports/books?${qs.toString()}`);
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -65,15 +75,28 @@ export function BooksWorkspace() {
     } finally {
       setLoading(false);
     }
-  }, [year, departmentId]);
+  }, [year, departmentId, fromDate, toDate]);
 
   useEffect(() => {
     void loadBooks();
   }, [loadBooks]);
 
-  const exportUrl = `/api/export/excel?book=${activeBook}&year=${year}${
-    departmentId ? `&departmentId=${encodeURIComponent(departmentId)}` : ""
-  }`;
+  const exportParams = new URLSearchParams({
+    book: activeBook,
+    year: String(year),
+  });
+  if (departmentId) exportParams.set("departmentId", departmentId);
+  if (fromDate) exportParams.set("fromDate", fromDate);
+  if (toDate) exportParams.set("toDate", toDate);
+  const exportUrl = `/api/export/excel?${exportParams.toString()}`;
+  const periodTitle =
+    fromDate && toDate
+      ? `TỪ ${formatDateVN(fromDate)} ĐẾN ${formatDateVN(toDate)}`
+      : fromDate
+        ? `TỪ NGÀY ${formatDateVN(fromDate)}`
+        : toDate
+          ? `ĐẾN NGÀY ${formatDateVN(toDate)}`
+          : `NĂM ${data?.year ?? year}`;
 
   return (
     <div className="space-y-5">
@@ -160,6 +183,40 @@ export function BooksWorkspace() {
             ))}
           </select>
 
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="w-40">
+              <DateInputVN
+                value={fromDate}
+                onChange={setFromDate}
+                placeholder="Từ dd/mm/yyyy"
+                ariaLabel="Lọc sổ từ ngày"
+                className="py-1.5 text-xs"
+              />
+            </div>
+            <span className="text-xs text-slate-400">–</span>
+            <div className="w-40">
+              <DateInputVN
+                value={toDate}
+                onChange={setToDate}
+                placeholder="Đến dd/mm/yyyy"
+                ariaLabel="Lọc sổ đến ngày"
+                className="py-1.5 text-xs"
+              />
+            </div>
+            {fromDate || toDate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFromDate("");
+                  setToDate("");
+                }}
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Xóa ngày
+              </button>
+            ) : null}
+          </div>
+
           <a
             href={exportUrl}
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-emerald px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
@@ -199,10 +256,10 @@ export function BooksWorkspace() {
 
           <h2 className="mb-3 text-center text-sm font-bold text-brand-navy">
             {activeBook === "SO_DEN"
-              ? `SỔ ĐĂNG KÝ VĂN BẢN ĐẾN — NĂM ${data.year}`
+              ? `SỔ ĐĂNG KÝ VĂN BẢN ĐẾN — ${periodTitle}`
               : activeBook === "SO_DI"
-                ? `SỔ ĐĂNG KÝ VĂN BẢN ĐI — NĂM ${data.year}`
-                : `BẢNG THEO DÕI TIẾN ĐỘ NHIỆM VỤ — NĂM ${data.year}`}
+                ? `SỔ ĐĂNG KÝ VĂN BẢN ĐI — ${periodTitle}`
+                : `BẢNG THEO DÕI TIẾN ĐỘ NHIỆM VỤ — ${periodTitle}`}
           </h2>
 
           {activeBook === "SO_DEN" ? (

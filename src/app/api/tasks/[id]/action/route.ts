@@ -18,6 +18,7 @@ import { guardBusinessAccess } from "@/services/security/routeAuth";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
 import { isServiceRoleConfigured } from "@/services/supabase/config";
 import { apiError, apiOk } from "@/utils/apiResponse";
+import { formatDateVN } from "@/utils/dateVietnam";
 import { isValidUuid } from "@/utils/validators";
 
 const taskActionSchema = z.discriminatedUnion("action", [
@@ -202,7 +203,7 @@ export async function POST(
         userId: task.verifier_user_id,
         type: "SAP_DEN_HAN",
         title: `Đề nghị gia hạn: ${task.title.slice(0, 70)}`,
-        body: `Đề xuất hạn mới: ${input.requested_new_deadline}. Lý do: ${input.note}`,
+        body: `Đề xuất hạn mới: ${formatDateVN(input.requested_new_deadline)}. Lý do: ${input.note}`,
         targetUrl: "/ho-so-cho-duyet",
       },
     ]);
@@ -257,7 +258,7 @@ export async function POST(
     nextStatus = TASK_STATUSES.DANG_LAM;
     submissionActionType = "DUYET_GIA_HAN";
     requestedNewDeadline = deadlineToApply;
-    noteText = input.note || `Đã duyệt gia hạn đến ngày ${deadlineToApply}.`;
+    noteText = input.note || `Đã duyệt gia hạn đến ngày ${formatDateVN(deadlineToApply)}.`;
   } else if (input.action === "TU_CHOI_GIA_HAN") {
     if (task.status !== TASK_STATUSES.DE_NGHI_GIA_HAN) {
       return apiError("Nhiệm vụ hiện không ở trạng thái chờ duyệt gia hạn.", 400);

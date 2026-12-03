@@ -22,9 +22,20 @@ export async function GET(request: Request) {
     : new Date().getFullYear();
   const departmentId = searchParams.get("departmentId")?.trim() || undefined;
   const statusFilter = searchParams.get("status")?.trim() || undefined;
+  const fromDate = searchParams.get("fromDate")?.trim() || undefined;
+  const toDate = searchParams.get("toDate")?.trim() || undefined;
 
   if (departmentId && !isValidUuid(departmentId)) {
     return apiError("Mã bộ phận lọc không hợp lệ.", 400);
+  }
+  if (
+    (fromDate && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) ||
+    (toDate && !/^\d{4}-\d{2}-\d{2}$/.test(toDate))
+  ) {
+    return apiError("Khoảng ngày lọc không đúng định dạng YYYY-MM-DD.", 400);
+  }
+  if (fromDate && toDate && fromDate > toDate) {
+    return apiError("Từ ngày không được lớn hơn Đến ngày.", 400);
   }
 
   const admin = createSupabaseAdminClient();
@@ -34,6 +45,8 @@ export async function GET(request: Request) {
     year,
     departmentId,
     statusFilter,
+    fromDate,
+    toDate,
   });
 
   return apiOk({ year, ...data });

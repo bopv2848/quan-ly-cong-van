@@ -30,7 +30,11 @@ import { isServiceRoleConfigured } from "@/services/supabase/config";
 import { allocateIncomingNumber } from "@/services/supabase/incomingNumberService";
 import { downloadPrivateDocumentBuffer } from "@/services/supabase/storageService";
 import { apiError, apiOk } from "@/utils/apiResponse";
-import { calculateDuePresentAt } from "@/utils/dateVietnam";
+import {
+  calculateDuePresentAt,
+  isIsoDateInRange,
+  toVietnamIsoDate,
+} from "@/utils/dateVietnam";
 
 const createIncomingSchema = z.object({
   issuing_agency: z.string().trim().min(2, "Cần nhập cơ quan ban hành").max(200),
@@ -89,6 +93,18 @@ export async function GET(request: Request) {
   const urgencyFilter = searchParams.get("urgency") ?? "";
   const searchFilter = (searchParams.get("search") ?? "").trim().toLowerCase();
   const yearParam = Number(searchParams.get("year") || new Date().getFullYear());
+  const fromDate = searchParams.get("fromDate")?.trim() || undefined;
+  const toDate = searchParams.get("toDate")?.trim() || undefined;
+
+  if (
+    (fromDate && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) ||
+    (toDate && !/^\d{4}-\d{2}-\d{2}$/.test(toDate))
+  ) {
+    return apiError("Khoảng ngày lọc không đúng định dạng YYYY-MM-DD.", 400);
+  }
+  if (fromDate && toDate && fromDate > toDate) {
+    return apiError("Từ ngày không được lớn hơn Đến ngày.", 400);
+  }
 
   const admin = createSupabaseAdminClient();
   const schoolWide = canAccessSchoolWideDocs(auth.ctx);
@@ -138,8 +154,11 @@ export async function GET(request: Request) {
     .select(
       "*, primary_file:document_files!incoming_documents_primary_file_id_fkey(id, original_filename, mime_type, file_size, sha256_hash, confidentiality_level, is_scanned), directives:approval_directives(id, submitted_at, due_present_at, is_late_presentation, approved_at, dispatched_at, directive_content, return_reason)"
     )
-    .eq("registry_year", yearParam)
     .order("received_at", { ascending: false });
+
+  if (!fromDate && !toDate) {
+    query = query.eq("registry_year", yearParam);
+  }
 
   if (allowedIncomingIds) {
     query = query
@@ -156,7 +175,9 @@ export async function GET(request: Request) {
     return apiError(`Không tải được danh sách công văn đến: ${error.message}`, 500);
   }
 
-  const allItems = docs ?? [];
+  const allItems = (docs ?? []).filter((d) =>
+    isIsoDateInRange(toVietnamIsoDate(d.received_at), fromDate, toDate)
+  );
   const nowMs = Date.now();
   const stats = {
     urgentPending: allItems.filter(
@@ -196,7 +217,31 @@ export async function GET(request: Request) {
     return true;
   });
 
-  return apiOk({ items: filtered, stats });
+  const latestExtractionByDocId = new Map<string, unknown>();
+  if (schoolWide && filtered.length > 0) {
+    const docIds = filtered.map((d) => d.id as string);
+    const { data: extRows } = await admin
+      .from("document_extractions")
+      .select("id, incoming_document_id, provider, structured_payload, created_at")
+      .in("incoming_document_id", docIds)
+      .order("created_at", { ascending: false });
+
+    for (const ext of extRows ?? []) {
+      const docId = ext.incoming_document_id as string;
+      if (!latestExtractionByDocId.has(docId)) {
+        latestExtractionByDocId.set(docId, ext);
+      }
+    }
+  }
+
+  const enrichedItems = filtered.map((d) => ({
+    ...d,
+    latest_extraction: schoolWide
+      ? latestExtractionByDocId.get(d.id as string) ?? null
+      : null,
+  }));
+
+  return apiOk({ items: enrichedItems, stats });
 }
 
 export async function POST(request: Request) {

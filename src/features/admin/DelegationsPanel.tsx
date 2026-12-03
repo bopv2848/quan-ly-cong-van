@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { DateInputVN } from "@/components/common/DateInputVN";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   DELEGATION_SCOPE_LABELS,
@@ -29,15 +30,24 @@ export function DelegationsPanel({
   );
   const [domainFilter, setDomainFilter] = useState("");
   const [basisDoc, setBasisDoc] = useState("");
-  const [validFrom, setValidFrom] = useState("");
-  const [validUntil, setValidUntil] = useState("");
+  const [validFromDate, setValidFromDate] = useState("");
+  const [validFromTime, setValidFromTime] = useState("08:00");
+  const [validUntilDate, setValidUntilDate] = useState("");
+  const [validUntilTime, setValidUntilTime] = useState("17:00");
   const [creating, setCreating] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<Delegation | null>(null);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    if (!granteeId || !validFrom || !validUntil) {
+    if (!granteeId || !validFromDate || !validUntilDate) {
       toast.error("Vui lòng nhập đầy đủ người nhận và thời hạn ủy quyền.");
+      return;
+    }
+
+    const fromIso = `${validFromDate}T${validFromTime || "00:00"}:00+07:00`;
+    const untilIso = `${validUntilDate}T${validUntilTime || "23:59"}:00+07:00`;
+    if (new Date(untilIso) <= new Date(fromIso)) {
+      toast.error("Thời hạn kết thúc ủy quyền phải sau thời điểm bắt đầu.");
       return;
     }
 
@@ -51,8 +61,8 @@ export function DelegationsPanel({
           scope_type: scopeType,
           domain_filter: domainFilter || null,
           basis_document_number: basisDoc,
-          valid_from: new Date(validFrom).toISOString(),
-          valid_until: new Date(validUntil).toISOString(),
+          valid_from: new Date(fromIso).toISOString(),
+          valid_until: new Date(untilIso).toISOString(),
         }),
       });
       const json = await res.json();
@@ -154,28 +164,44 @@ export function DelegationsPanel({
 
           <div>
             <label className="mb-1 block text-xs text-slate-600">
-              Hiệu lực từ
+              Hiệu lực từ *
             </label>
-            <input
-              type="datetime-local"
-              required
-              value={validFrom}
-              onChange={(e) => setValidFrom(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
+            <div className="grid grid-cols-[1fr_92px] gap-2">
+              <DateInputVN
+                required
+                value={validFromDate}
+                onChange={setValidFromDate}
+                ariaLabel="Ngày bắt đầu hiệu lực"
+              />
+              <input
+                type="time"
+                required
+                value={validFromTime}
+                onChange={(e) => setValidFromTime(e.target.value)}
+                className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+              />
+            </div>
           </div>
 
           <div>
             <label className="mb-1 block text-xs text-slate-600">
-              Hiệu lực đến
+              Hiệu lực đến *
             </label>
-            <input
-              type="datetime-local"
-              required
-              value={validUntil}
-              onChange={(e) => setValidUntil(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
+            <div className="grid grid-cols-[1fr_92px] gap-2">
+              <DateInputVN
+                required
+                value={validUntilDate}
+                onChange={setValidUntilDate}
+                ariaLabel="Ngày kết thúc hiệu lực"
+              />
+              <input
+                type="time"
+                required
+                value={validUntilTime}
+                onChange={(e) => setValidUntilTime(e.target.value)}
+                className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+              />
+            </div>
           </div>
         </div>
 

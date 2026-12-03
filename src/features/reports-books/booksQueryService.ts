@@ -20,7 +20,13 @@ import type {
 } from "@/services/export/excelBookService";
 import { canAccessSchoolWideDocs } from "@/services/security/policyGuard";
 import type { CurrentUserContext, OutgoingContentJson } from "@/types/domain.types";
-import { formatDateVN, formatDocSequence, getTodayIsoVN } from "@/utils/dateVietnam";
+import {
+  formatDateVN,
+  formatDocSequence,
+  getTodayIsoVN,
+  isIsoDateInRange,
+  toVietnamIsoDate,
+} from "@/utils/dateVietnam";
 
 export async function queryScopedBooksData(params: {
   admin: SupabaseClient;
@@ -28,9 +34,28 @@ export async function queryScopedBooksData(params: {
   year: number;
   departmentId?: string;
   statusFilter?: string;
+  fromDate?: string;
+  toDate?: string;
 }) {
-  const { admin, ctx, year, departmentId, statusFilter } = params;
+  const { admin, ctx, year, departmentId, statusFilter, fromDate, toDate } = params;
   const schoolWide = canAccessSchoolWideDocs(ctx);
+  const hasDateRange = Boolean(fromDate || toDate);
+
+  let incomingQuery = admin
+    .from("incoming_documents")
+    .select("*")
+    .order("incoming_number", { ascending: true, nullsFirst: false })
+    .order("received_at", { ascending: true });
+  let outgoingQuery = admin
+    .from("outgoing_documents")
+    .select("*")
+    .order("official_number", { ascending: true, nullsFirst: false })
+    .order("created_at", { ascending: true });
+
+  if (!hasDateRange) {
+    incomingQuery = incomingQuery.eq("registry_year", year);
+    outgoingQuery = outgoingQuery.eq("registry_year", year);
+  }
 
   const [settingsRes, deptsRes, incomingRes, outgoingRes, tasksRes] =
     await Promise.all([
@@ -43,18 +68,8 @@ export async function queryScopedBooksData(params: {
         .from("departments")
         .select("id, code, name, is_active")
         .order("sort_order", { ascending: true }),
-      admin
-        .from("incoming_documents")
-        .select("*")
-        .eq("registry_year", year)
-        .order("incoming_number", { ascending: true, nullsFirst: false })
-        .order("received_at", { ascending: true }),
-      admin
-        .from("outgoing_documents")
-        .select("*")
-        .eq("registry_year", year)
-        .order("official_number", { ascending: true, nullsFirst: false })
-        .order("created_at", { ascending: true }),
+      incomingQuery,
+      outgoingQuery,
       admin
         .from("tasks")
         .select("*, directive:approval_directives(dispatched_at)")
@@ -116,6 +131,16 @@ export async function queryScopedBooksData(params: {
       return false;
     }
     if (statusFilter && doc.workflow_status !== statusFilter) return false;
+    if (
+      hasDateRange &&
+      !isIsoDateInRange(
+        toVietnamIsoDate(doc.received_at as string),
+        fromDate,
+        toDate
+      )
+    ) {
+      return false;
+    }
     return true;
   });
 
@@ -134,6 +159,18 @@ export async function queryScopedBooksData(params: {
       return false;
     }
     if (statusFilter && doc.workflow_status !== statusFilter) return false;
+    if (
+      hasDateRange &&
+      !isIsoDateInRange(
+        toVietnamIsoDate(
+          (doc.issued_date as string | null) ?? (doc.created_at as string)
+        ),
+        fromDate,
+        toDate
+      )
+    ) {
+      return false;
+    }
     return true;
   });
 
@@ -223,6 +260,13 @@ export async function queryScopedBooksData(params: {
   const todayIso = getTodayIsoVN();
   const filteredTasks = visibleTasks.filter((t) => {
     if (statusFilter && t.status !== statusFilter) return false;
+    if (hasDateRange) {
+      return isIsoDateInRange(
+        toVietnamIsoDate(t.internal_deadline_date as string),
+        fromDate,
+        toDate
+      );
+    }
     const inc = incomingById.get(t.incoming_document_id as string);
     return !inc || inc.registry_year === year;
   });

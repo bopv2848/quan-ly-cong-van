@@ -13,6 +13,7 @@ import { guardBusinessAccess } from "@/services/security/routeAuth";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
 import { isServiceRoleConfigured } from "@/services/supabase/config";
 import { apiError, apiOk } from "@/utils/apiResponse";
+import { formatDateVN } from "@/utils/dateVietnam";
 import { isValidUuid } from "@/utils/validators";
 
 const taskItemSchema = z.object({
@@ -380,7 +381,7 @@ export async function POST(
     );
     if (lateTask) {
       return apiError(
-        `Hạn nội bộ (${lateTask.internal_deadline_date}) của đầu việc "${lateTask.title}" đang muộn hơn hạn văn bản nguồn (${doc.source_deadline_date}). Vui lòng điều chỉnh hoặc xác nhận ngoại lệ.`,
+        `Hạn nội bộ (${formatDateVN(lateTask.internal_deadline_date)}) của đầu việc "${lateTask.title}" đang muộn hơn hạn văn bản nguồn (${formatDateVN(doc.source_deadline_date)}). Vui lòng điều chỉnh hoặc xác nhận ngoại lệ.`,
         400,
         { requireDeadlineOverride: true }
       );

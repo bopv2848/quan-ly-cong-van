@@ -19,7 +19,7 @@ import type {
   OutgoingDocument,
   TaskItem,
 } from "@/types/domain.types";
-import { formatDateVN } from "@/utils/dateVietnam";
+import { formatDateVN, formatIsoDatesInTextVN } from "@/utils/dateVietnam";
 import {
   DirectiveApprovalCard,
   type ApprovalUserOption,
@@ -312,7 +312,7 @@ export function ApprovalsWorkspace({
                   </p>
                   {lastReq?.note ? (
                     <p className="text-xs text-slate-600">
-                      Lý do: {lastReq.note}
+                      Lý do: {formatIsoDatesInTextVN(lastReq.note)}
                     </p>
                   ) : null}
                 </div>

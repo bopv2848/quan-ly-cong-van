@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { formatDateVN } from "@/utils/dateVietnam";
 
 export type BookType = "SO_DEN" | "SO_DI" | "THEO_DOI_NHIEM_VU";
 
@@ -58,6 +59,8 @@ function applyBorder(cell: ExcelJS.Cell) {
 export async function generateExcelBookBuffer(params: {
   bookType: BookType;
   year: number;
+  fromDate?: string;
+  toDate?: string;
   governingBody: string;
   schoolName: string;
   localityName: string;
@@ -147,8 +150,17 @@ export async function generateExcelBookBuffer(params: {
   sheet.getCell(2, 5).font = { name: "Times New Roman", size: 11, bold: true };
   sheet.getCell(2, 5).alignment = { horizontal: "center" };
 
+  const periodLabel =
+    params.fromDate && params.toDate
+      ? `TỪ ${formatDateVN(params.fromDate)} ĐẾN ${formatDateVN(params.toDate)}`
+      : params.fromDate
+        ? `TỪ NGÀY ${formatDateVN(params.fromDate)}`
+        : params.toDate
+          ? `ĐẾN NGÀY ${formatDateVN(params.toDate)}`
+          : `NĂM ${params.year}`;
+
   sheet.mergeCells(4, 1, 4, lastColIndex);
-  sheet.getCell(4, 1).value = `${BOOK_TITLES[params.bookType]} — NĂM ${params.year}`;
+  sheet.getCell(4, 1).value = `${BOOK_TITLES[params.bookType]} — ${periodLabel}`;
   sheet.getCell(4, 1).font = {
     name: "Times New Roman",
     size: 13,

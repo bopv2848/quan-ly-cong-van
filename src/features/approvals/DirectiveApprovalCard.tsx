@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DateInputVN } from "@/components/common/DateInputVN";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   INCOMING_STATUS_LABELS,
@@ -21,8 +22,18 @@ import {
   URGENCY_LEVELS,
   URGENCY_TONES,
 } from "@/constants/statuses";
-import type { Department, IncomingDocument } from "@/types/domain.types";
-import { formatDateVN, formatDocSequence, getTodayIsoVN } from "@/utils/dateVietnam";
+import type {
+  AiDepartmentSuggestion,
+  Department,
+  IncomingDocument,
+} from "@/types/domain.types";
+import {
+  formatDateVN,
+  formatDocSequence,
+  formatIsoDatesInTextVN,
+  getTodayIsoVN,
+} from "@/utils/dateVietnam";
+import { resolveInitialApprovalDepartments } from "./approvalDefaults";
 
 export interface ApprovalUserOption {
   id: string;
@@ -37,6 +48,11 @@ interface DirectiveApprovalCardProps {
       directive_content: string | null;
       submitted_at: string;
     }>;
+    latest_extraction?: {
+      structured_payload?: {
+        suggested_departments?: AiDepartmentSuggestion[];
+      };
+    } | null;
   };
   departments: Department[];
   users: ApprovalUserOption[];
@@ -55,7 +71,14 @@ export function DirectiveApprovalCard({
   canDispatch,
   onUpdated,
 }: DirectiveApprovalCardProps) {
-  const latestProposed = doc.directives?.[0]?.directive_content ?? "";
+  const latestProposed = formatIsoDatesInTextVN(
+    doc.directives?.[0]?.directive_content ?? ""
+  );
+  const initialAssignments = resolveInitialApprovalDepartments(
+    departments,
+    latestProposed,
+    doc.latest_extraction?.structured_payload?.suggested_departments
+  );
   const [directiveContent, setDirectiveContent] = useState(
     latestProposed || `Giao bộ phận chuyên môn rà soát và triển khai thực hiện: ${doc.summary}`
   );
@@ -64,11 +87,11 @@ export function DirectiveApprovalCard({
   );
   const [taskDescription, setTaskDescription] = useState(doc.summary);
   const [leadDepartmentId, setLeadDepartmentId] = useState(
-    departments.find((d) => d.type !== "BGH" && d.type !== "VAN_THU")?.id ??
-      departments[0]?.id ??
-      ""
+    initialAssignments.leadDepartmentId
   );
-  const [coordinatingIds, setCoordinatingIds] = useState<string[]>([]);
+  const [coordinatingIds, setCoordinatingIds] = useState<string[]>(
+    initialAssignments.coordinatingIds
+  );
   const [verifierUserId, setVerifierUserId] = useState(currentUserId);
   const [internalDeadline, setInternalDeadline] = useState(
     doc.source_deadline_date ?? getTodayIsoVN()
@@ -266,7 +289,7 @@ export function DirectiveApprovalCard({
             <strong>
               {doc.source_deadline_date
                 ? formatDateVN(doc.source_deadline_date)
-                : doc.source_deadline_text || "Chưa nêu hạn"}
+                : formatIsoDatesInTextVN(doc.source_deadline_text) || "Chưa nêu hạn"}
             </strong>
           </p>
         </div>
@@ -336,9 +359,16 @@ export function DirectiveApprovalCard({
               </label>
               <select
                 value={leadDepartmentId}
-                onChange={(e) => setLeadDepartmentId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setLeadDepartmentId(nextId);
+                  setCoordinatingIds((prev) =>
+                    prev.filter((id) => id !== nextId)
+                  );
+                }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               >
+                <option value="">— Chọn bộ phận chủ trì —</option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -369,11 +399,10 @@ export function DirectiveApprovalCard({
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 Hạn nội bộ hoàn thành *
               </label>
-              <input
-                type="date"
+              <DateInputVN
                 value={internalDeadline}
-                onChange={(e) => setInternalDeadline(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                onChange={setInternalDeadline}
+                ariaLabel="Hạn nội bộ hoàn thành"
               />
             </div>
 
@@ -404,11 +433,31 @@ export function DirectiveApprovalCard({
             <div className="sm:col-span-2">
               <p className="mb-1.5 text-xs font-semibold text-slate-700">
                 Bộ phận phối hợp (nếu có):
+                {initialAssignments.fromAi ? (
+                  <span className="ml-2 font-normal text-brand-sky">
+                    (Đã tích sẵn theo gợi ý AI — có thể điều chỉnh)
+                  </span>
+                ) : null}
               </p>
               <div className="flex flex-wrap gap-2">
-                {departments
-                  .filter((d) => d.id !== leadDepartmentId)
-                  .map((d) => (
+                {departments.map((d) => {
+                  const isCurrentLead = d.id === leadDepartmentId;
+                  if (isCurrentLead) {
+                    return (
+                      <label
+                        key={d.id}
+                        title="Bộ phận này đang được chọn làm Chủ trì"
+                        className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs text-slate-500"
+                      >
+                        <input type="checkbox" checked={false} disabled />
+                        <span>{d.name}</span>
+                        <span className="text-[11px] font-medium text-brand-sky">
+                          (Đang là Chủ trì)
+                        </span>
+                      </label>
+                    );
+                  }
+                  return (
                     <label
                       key={d.id}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
@@ -420,7 +469,8 @@ export function DirectiveApprovalCard({
                       />
                       <span>{d.name}</span>
                     </label>
-                  ))}
+                  );
+                })}
               </div>
             </div>
           </div>

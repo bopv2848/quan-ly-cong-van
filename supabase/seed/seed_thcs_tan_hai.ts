@@ -362,7 +362,7 @@ async function seedDemoData(admin: SupabaseClient) {
         urgency_level: "THUONG",
         confidentiality_level: "THUONG",
         receive_channel: "EMAIL",
-        source_deadline_text: `Hoàn thành báo cáo trước ngày ${deadlineDate}`,
+        source_deadline_text: `Hoàn thành báo cáo trước ngày ${deadlineDate.split("-").reverse().join("/")}`,
         source_deadline_date: deadlineDate,
         workflow_status: "DA_CHUYEN_GIAO",
         registered_by: vtId,

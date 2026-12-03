@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import { DateInputVN } from "@/components/common/DateInputVN";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   TASK_STATUS_LABELS,
@@ -28,6 +29,7 @@ import {
   formatDateTimeVN,
   formatDateVN,
   formatDocSequence,
+  formatIsoDatesInTextVN,
   isDateDueSoonVN,
   isDateOverdueVN,
 } from "@/utils/dateVietnam";
@@ -247,7 +249,7 @@ export function TaskActionPanel({
       {task.directive?.directive_content ? (
         <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
           <strong>Chỉ đạo của Hiệu trưởng:</strong>{" "}
-          {task.directive.directive_content}
+          {formatIsoDatesInTextVN(task.directive.directive_content)}
         </div>
       ) : null}
 
@@ -403,11 +405,11 @@ export function TaskActionPanel({
               <label className="mb-1 block font-medium text-slate-700">
                 Ngày đề xuất gia hạn mới *
               </label>
-              <input
-                type="date"
+              <DateInputVN
                 value={extDate}
-                onChange={(e) => setExtDate(e.target.value)}
-                className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm"
+                onChange={setExtDate}
+                className="border-amber-300"
+                ariaLabel="Ngày đề xuất gia hạn mới"
               />
             </div>
             <div>
@@ -578,7 +580,9 @@ export function TaskActionPanel({
                 </span>
               </div>
               {sub.note ? (
-                <p className="mt-1 text-slate-700">{sub.note}</p>
+                <p className="mt-1 text-slate-700">
+                  {formatIsoDatesInTextVN(sub.note)}
+                </p>
               ) : null}
               {sub.attachments && sub.attachments.length > 0 ? (
                 <div className="mt-1.5 flex flex-wrap gap-2">
