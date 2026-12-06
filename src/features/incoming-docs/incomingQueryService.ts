@@ -49,9 +49,12 @@ export interface IncomingListPayload {
   pagination: IncomingPaginationMeta;
 }
 
+export type IncomingQuickFilter = "" | "URGENT_PENDING" | "OVERDUE_PRESENT";
+
 export interface IncomingListFilters {
   status?: string;
   urgency?: string;
+  quickFilter?: IncomingQuickFilter;
   search?: string;
   year?: number;
   fromDate?: string;
@@ -67,6 +70,7 @@ export async function fetchIncomingDocsList(
 ): Promise<IncomingListPayload> {
   const statusFilter = filters.status ?? "";
   const urgencyFilter = filters.urgency ?? "";
+  const quickFilter = filters.quickFilter ?? "";
   const searchFilter = (filters.search ?? "").trim().toLowerCase();
   const yearParam = filters.year || new Date().getFullYear();
   const fromDate = filters.fromDate?.trim() || undefined;
@@ -162,38 +166,53 @@ export async function fetchIncomingDocsList(
     isIsoDateInRange(toVietnamIsoDate(d.received_at), fromDate, toDate)
   );
   const nowMs = Date.now();
+  const isUrgentPendingDoc = (d: {
+    urgency_level: string;
+    workflow_status: string;
+  }) =>
+    d.urgency_level !== URGENCY_LEVELS.THUONG &&
+    ![
+      INCOMING_STATUSES.HOAN_THANH,
+      INCOMING_STATUSES.CHI_DE_BIET_KET_THUC,
+    ].includes(d.workflow_status as never);
+
+  const isOverduePresentDoc = (d: {
+    workflow_status: string;
+    received_at: string;
+    urgency_level: string;
+  }) => {
+    if (
+      ![
+        INCOMING_STATUSES.HANG_DOI,
+        INCOMING_STATUSES.DA_DANG_KY,
+        INCOMING_STATUSES.YEU_CAU_BO_SUNG,
+      ].includes(d.workflow_status as never)
+    ) {
+      return false;
+    }
+    const dueIso = calculateDuePresentAt(
+      d.received_at,
+      d.urgency_level as UrgencyLevel
+    );
+    return new Date(dueIso).getTime() < nowMs;
+  };
+
   const stats: IncomingStats = {
-    urgentPending: allItems.filter(
-      (d) =>
-        d.urgency_level !== URGENCY_LEVELS.THUONG &&
-        ![
-          INCOMING_STATUSES.HOAN_THANH,
-          INCOMING_STATUSES.CHI_DE_BIET_KET_THUC,
-        ].includes(d.workflow_status)
-    ).length,
+    urgentPending: allItems.filter(isUrgentPendingDoc).length,
     waitingApproval: allItems.filter(
       (d) => d.workflow_status === INCOMING_STATUSES.CHO_DUYET
     ).length,
-    overduePresent: allItems.filter((d) => {
-      if (
-        ![
-          INCOMING_STATUSES.HANG_DOI,
-          INCOMING_STATUSES.DA_DANG_KY,
-          INCOMING_STATUSES.YEU_CAU_BO_SUNG,
-        ].includes(d.workflow_status)
-      ) {
-        return false;
-      }
-      const dueIso = calculateDuePresentAt(
-        d.received_at,
-        d.urgency_level as UrgencyLevel
-      );
-      return new Date(dueIso).getTime() < nowMs;
-    }).length,
+    overduePresent: allItems.filter(isOverduePresentDoc).length,
     total: allItems.length,
   };
 
   const filtered = allItems.filter((d) => {
+    if (quickFilter === "URGENT_PENDING" && !isUrgentPendingDoc(d)) {
+      return false;
+    }
+    if (quickFilter === "OVERDUE_PRESENT" && !isOverduePresentDoc(d)) {
+      return false;
+    }
     if (statusFilter && d.workflow_status !== statusFilter) return false;
     if (urgencyFilter && d.urgency_level !== urgencyFilter) return false;
     if (searchFilter) {

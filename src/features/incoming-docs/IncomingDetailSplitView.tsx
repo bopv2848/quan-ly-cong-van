@@ -4,6 +4,11 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Clock } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
+  buildIncomingLifecycleSteps,
+  WorkflowProgressStepper,
+} from "@/components/common/WorkflowProgressStepper";
+import { WorkspaceSkeleton } from "@/components/common/WorkspaceSkeleton";
+import {
   CONFIDENTIALITY_LABELS,
   CONFIDENTIALITY_LEVELS,
   INCOMING_STATUS_LABELS,
@@ -39,16 +44,12 @@ export function IncomingDetailSplitView({
   const vm = useIncomingDocDetail(docId);
 
   if (vm.loading) {
-    return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        Đang tải màn hình rà soát 2 cột...
-      </div>
-    );
+    return <WorkspaceSkeleton variant="detail" />;
   }
 
   if (!vm.data) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950 shadow-xs">
         Không thể truy cập hồ sơ này hoặc hồ sơ không tồn tại.{" "}
         <Link href="/cong-van-den" className="font-semibold underline">
           Quay lại Công văn đến
@@ -76,68 +77,76 @@ export function IncomingDetailSplitView({
     isPendingPresent && new Date(duePresentAt).getTime() < Date.now();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/cong-van-den"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Danh sách</span>
-          </Link>
-          <span className="text-sm font-bold text-brand-navy">
-            {doc.incoming_number
-              ? `Số đến: ${formatDocSequence(doc.incoming_number)}/${doc.registry_year}`
-              : "Chưa cấp số đến"}
-          </span>
-          <StatusBadge
-            label={INCOMING_STATUS_LABELS[doc.workflow_status]}
-            tone={INCOMING_STATUS_TONES[doc.workflow_status]}
-          />
-          <StatusBadge
-            label={URGENCY_LABELS[doc.urgency_level]}
-            tone={URGENCY_TONES[doc.urgency_level]}
-          />
-          <StatusBadge
-            label={`Độ mật: ${CONFIDENTIALITY_LABELS[doc.confidentiality_level]}`}
-            tone={
-              doc.confidentiality_level === CONFIDENTIALITY_LEVELS.THUONG
-                ? "slate"
-                : "crimson"
-            }
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium ${
-              isOverduePresent || latestDir?.is_late_presentation
-                ? "bg-red-50 text-brand-crimson"
-                : "bg-slate-100 text-slate-700"
-            }`}
-          >
-            <Clock className="h-3.5 w-3.5" />
-            <span>
-              Mốc trình Điều 23: {formatDateTimeVN(duePresentAt)}
-              {isOverduePresent ? " (Quá hạn trình!)" : ""}
-            </span>
-          </span>
-
-          {canApprove && doc.workflow_status === INCOMING_STATUSES.CHO_DUYET ? (
+    <div className="space-y-5">
+      <div className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
-              href="/ho-so-cho-duyet"
-              className="rounded-lg bg-brand-emerald px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+              href="/cong-van-den"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-navy/30 hover:bg-slate-50"
             >
-              Đi tới Duyệt chỉ đạo
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Danh sách</span>
             </Link>
-          ) : null}
+            <span className="rounded-lg bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-brand-navy tabular-nums">
+              {doc.incoming_number
+                ? `Số đến: ${formatDocSequence(doc.incoming_number)}/${doc.registry_year}`
+                : "Chưa cấp số đến"}
+            </span>
+            <StatusBadge
+              label={INCOMING_STATUS_LABELS[doc.workflow_status]}
+              tone={INCOMING_STATUS_TONES[doc.workflow_status]}
+            />
+            <StatusBadge
+              label={URGENCY_LABELS[doc.urgency_level]}
+              tone={URGENCY_TONES[doc.urgency_level]}
+            />
+            <StatusBadge
+              label={`Độ mật: ${CONFIDENTIALITY_LABELS[doc.confidentiality_level]}`}
+              tone={
+                doc.confidentiality_level === CONFIDENTIALITY_LEVELS.THUONG
+                  ? "slate"
+                  : "crimson"
+              }
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold tabular-nums ${
+                isOverduePresent || latestDir?.is_late_presentation
+                  ? "bg-red-50 text-brand-crimson ring-1 ring-red-200"
+                  : "bg-slate-100 text-ink-muted"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              <span>
+                Mốc trình Điều 23: {formatDateTimeVN(duePresentAt)}
+                {isOverduePresent ? " (Quá hạn trình!)" : ""}
+              </span>
+            </span>
+
+            {canApprove && doc.workflow_status === INCOMING_STATUSES.CHO_DUYET ? (
+              <Link
+                href="/ho-so-cho-duyet"
+                className="rounded-xl bg-brand-emerald px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-emerald-700"
+              >
+                Đi tới Duyệt chỉ đạo
+              </Link>
+            ) : null}
+          </div>
         </div>
+
+        <WorkflowProgressStepper
+          steps={buildIncomingLifecycleSteps(doc.workflow_status)}
+          title="Tiến trình vòng đời công văn đến"
+          compact
+        />
       </div>
 
       {latestDir?.return_reason &&
       doc.workflow_status === INCOMING_STATUSES.YEU_CAU_BO_SUNG ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-900">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 border-l-4 border-l-brand-crimson bg-red-50/70 p-4 text-xs text-red-900 shadow-xs">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-brand-crimson" />
           <div>
             <p className="font-bold">Hồ sơ bị trả lại yêu cầu bổ sung:</p>
@@ -147,7 +156,7 @@ export function IncomingDetailSplitView({
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-6 lg:sticky lg:top-4 lg:self-start">
+        <div className="lg:col-span-6 lg:sticky lg:top-20 lg:self-start">
           <DocumentFilePreview
             files={files}
             primaryFileId={doc.primary_file_id}

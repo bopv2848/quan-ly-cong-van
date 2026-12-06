@@ -7,7 +7,10 @@ import {
   type ConfidentialityLevel,
   type UrgencyLevel,
 } from "@/constants/statuses";
-import { fetchIncomingDocsList } from "@/features/incoming-docs/incomingQueryService";
+import {
+  fetchIncomingDocsList,
+  type IncomingQuickFilter,
+} from "@/features/incoming-docs/incomingQueryService";
 import {
   extractRequestIp,
   writeAuditLog,
@@ -87,6 +90,11 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get("status") ?? "";
   const urgencyFilter = searchParams.get("urgency") ?? "";
+  const rawQuickFilter = searchParams.get("quickFilter") ?? "";
+  const quickFilter: IncomingQuickFilter =
+    rawQuickFilter === "URGENT_PENDING" || rawQuickFilter === "OVERDUE_PRESENT"
+      ? rawQuickFilter
+      : "";
   const searchFilter = (searchParams.get("search") ?? "").trim().toLowerCase();
   const yearParam = Number(searchParams.get("year") || new Date().getFullYear());
   const fromDate = searchParams.get("fromDate")?.trim() || undefined;
@@ -108,6 +116,7 @@ export async function GET(request: Request) {
     const data = await fetchIncomingDocsList(auth.ctx, {
       status: statusFilter,
       urgency: urgencyFilter,
+      quickFilter,
       search: searchFilter,
       year: yearParam,
       fromDate,

@@ -1,7 +1,15 @@
 "use client";
 
+import {
+  Building2,
+  DatabaseBackup,
+  KeyRound,
+  Settings,
+  Users,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { WorkspaceSkeleton } from "@/components/common/WorkspaceSkeleton";
 import type {
   Delegation,
   Department,
@@ -17,14 +25,6 @@ import { SchoolSettingsPanel } from "./SchoolSettingsPanel";
 import { UsersRolesPanel, type UserWithRoles } from "./UsersRolesPanel";
 
 type AdminTab = "settings" | "departments" | "users" | "delegations" | "backup";
-
-const TABS: { id: AdminTab; label: string }[] = [
-  { id: "settings", label: "Cấu hình trường & Bộ đếm số" },
-  { id: "departments", label: "Cơ cấu bộ phận & 6 Tổ" },
-  { id: "users", label: "Tài khoản & Đa vai trò" },
-  { id: "delegations", label: "Ủy quyền có thời hạn" },
-  { id: "backup", label: "Sao lưu & Kiểm tra phục hồi" },
-];
 
 export function AdminWorkspace({
   initialData = null,
@@ -89,28 +89,90 @@ export function AdminWorkspace({
     void loadAll();
   }, [loadAll]);
 
+  const activeDelegationsCount = delegations.filter(
+    (d) => !d.is_revoked
+  ).length;
+
+  const tabs: Array<{
+    id: AdminTab;
+    label: string;
+    count?: number;
+    Icon: typeof Settings;
+  }> = [
+    {
+      id: "settings",
+      label: "Cấu hình trường & Bộ đếm số",
+      Icon: Settings,
+    },
+    {
+      id: "departments",
+      label: "Cơ cấu bộ phận & Tổ",
+      count: departments.length,
+      Icon: Building2,
+    },
+    {
+      id: "users",
+      label: "Tài khoản & Đa vai trò",
+      count: users.length,
+      Icon: Users,
+    },
+    {
+      id: "delegations",
+      label: "Ủy quyền có thời hạn",
+      count: activeDelegationsCount,
+      Icon: KeyRound,
+    },
+    {
+      id: "backup",
+      label: "Sao lưu & Phục hồi",
+      Icon: DatabaseBackup,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "rounded-lg px-4 py-2 text-sm font-medium transition-colors",
-              activeTab === tab.id
-                ? "bg-brand-navy text-white"
-                : "bg-white text-slate-700 hover:bg-slate-100"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Phân mục quản trị hệ thống"
+        className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xs"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-sm",
+                isActive
+                  ? "bg-brand-navy text-white shadow-xs"
+                  : "text-ink-muted hover:bg-slate-100/80 hover:text-ink-primary"
+              )}
+            >
+              <tab.Icon className="h-4 w-4 shrink-0" />
+              <span>{tab.label}</span>
+              {typeof tab.count === "number" ? (
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-ink-muted"
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
-        <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white p-6" />
+        <WorkspaceSkeleton variant="cards" count={3} />
       ) : (
         <>
           {activeTab === "settings" ? (

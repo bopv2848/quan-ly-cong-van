@@ -7,8 +7,15 @@ import type {
   OutgoingDocument,
 } from "@/types/domain.types";
 
+export type OutgoingQuickGroup =
+  | ""
+  | "DRAFT_RETURNED"
+  | "WAITING_REVIEW"
+  | "ISSUED";
+
 export interface OutgoingListFilters {
   status?: string;
+  quickGroup?: OutgoingQuickGroup;
   docType?: string;
   queryText?: string;
   awaitingApproval?: boolean;
@@ -41,6 +48,7 @@ export async function fetchOutgoingDocsPage(
   filters: OutgoingListFilters = {}
 ): Promise<OutgoingListPagePayload> {
   const statusFilter = filters.status?.trim() || "";
+  const quickGroup = filters.quickGroup ?? "";
   const docTypeFilter = filters.docType?.trim() || "";
   const queryText = filters.queryText?.trim() || "";
   const awaitingApproval = Boolean(filters.awaitingApproval);
@@ -72,6 +80,24 @@ export async function fetchOutgoingDocsPage(
     query = query.in("workflow_status", [
       OUTGOING_STATUSES.CHO_DUYET,
       OUTGOING_STATUSES.CHO_RA_SOAT,
+    ]);
+  } else if (quickGroup === "DRAFT_RETURNED") {
+    query = query.in("workflow_status", [
+      OUTGOING_STATUSES.NHAP,
+      OUTGOING_STATUSES.TRA_LAI,
+    ]);
+  } else if (quickGroup === "WAITING_REVIEW") {
+    query = query.in("workflow_status", [
+      OUTGOING_STATUSES.CHO_RA_SOAT,
+      OUTGOING_STATUSES.CHO_DUYET,
+      OUTGOING_STATUSES.DA_DUYET_BAN_THAO,
+      OUTGOING_STATUSES.DA_KY,
+    ]);
+  } else if (quickGroup === "ISSUED") {
+    query = query.in("workflow_status", [
+      OUTGOING_STATUSES.DA_CAP_SO,
+      OUTGOING_STATUSES.DA_PHAT_HANH,
+      OUTGOING_STATUSES.DA_LUU,
     ]);
   } else if (statusFilter) {
     query = query.eq("workflow_status", statusFilter);

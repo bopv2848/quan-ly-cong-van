@@ -1,5 +1,8 @@
 import { OUTGOING_STATUSES } from "@/constants/statuses";
-import { fetchOutgoingDocsPage } from "@/features/outgoing-docs/outgoingQueryService";
+import {
+  fetchOutgoingDocsPage,
+  type OutgoingQuickGroup,
+} from "@/features/outgoing-docs/outgoingQueryService";
 import { createOutgoingSchema } from "@/features/outgoing-docs/outgoingSchemas";
 import {
   extractRequestIp,
@@ -25,6 +28,13 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get("status")?.trim() || "";
+  const rawQuickGroup = searchParams.get("quickGroup")?.trim() || "";
+  const quickGroup: OutgoingQuickGroup =
+    rawQuickGroup === "DRAFT_RETURNED" ||
+    rawQuickGroup === "WAITING_REVIEW" ||
+    rawQuickGroup === "ISSUED"
+      ? rawQuickGroup
+      : "";
   const docTypeFilter = searchParams.get("doc_type")?.trim() || "";
   const queryText = searchParams.get("q")?.trim() || "";
   const awaitingApproval = searchParams.get("awaiting_approval") === "1";
@@ -34,6 +44,7 @@ export async function GET(request: Request) {
   try {
     const data = await fetchOutgoingDocsPage(auth.ctx, {
       status: statusFilter,
+      quickGroup,
       docType: docTypeFilter,
       queryText,
       awaitingApproval,

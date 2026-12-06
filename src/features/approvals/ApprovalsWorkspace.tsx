@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { WorkspaceSkeleton } from "@/components/common/WorkspaceSkeleton";
 import {
   buildOutgoingLifecycleSteps,
   buildTaskLifecycleSteps,
@@ -293,9 +294,7 @@ export function ApprovalsWorkspace({
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-10 text-center text-sm text-ink-muted shadow-xs">
-          Đang tải danh sách hồ sơ chờ duyệt...
-        </div>
+        <WorkspaceSkeleton variant="cards" count={3} />
       ) : activeTab === "CHO_DUYET" ? (
         waitingDocs.length === 0 ? (
           <EmptyState

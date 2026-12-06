@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
+import { WorkspaceSkeleton } from "@/components/common/WorkspaceSkeleton";
 import { TASK_STATUS_LABELS, TASK_STATUSES } from "@/constants/statuses";
 import type { TaskItem } from "@/types/domain.types";
 import { isDateDueSoonVN, isDateOverdueVN } from "@/utils/dateVietnam";
@@ -152,31 +153,74 @@ export function TasksWorkspace({
     setUrgencyQuickFilter("ALL");
   }
 
-  const kpiCards = [
+  type TaskKpiKey = "NEW" | "DUE_SOON" | "OVERDUE" | "WAITING_VERIFY";
+
+  function handleSelectTaskKpi(key: TaskKpiKey) {
+    if (key === "NEW") {
+      setUrgencyQuickFilter("ALL");
+      setStatusFilter((prev) =>
+        prev === TASK_STATUSES.DA_CHUYEN ? "" : TASK_STATUSES.DA_CHUYEN
+      );
+      return;
+    }
+    if (key === "DUE_SOON") {
+      setStatusFilter("");
+      setUrgencyQuickFilter((prev) =>
+        prev === "DUE_SOON" ? "ALL" : "DUE_SOON"
+      );
+      return;
+    }
+    if (key === "OVERDUE") {
+      setStatusFilter("");
+      setUrgencyQuickFilter((prev) => (prev === "OVERDUE" ? "ALL" : "OVERDUE"));
+      return;
+    }
+    setUrgencyQuickFilter("ALL");
+    setStatusFilter((prev) =>
+      prev === TASK_STATUSES.DA_NOP ? "" : TASK_STATUSES.DA_NOP
+    );
+  }
+
+  const kpiCards: Array<{
+    key: TaskKpiKey;
+    label: string;
+    value: number;
+    subtitle: string;
+    accentBar: string;
+    iconWrap: string;
+    valueColor: string;
+    isActive: boolean;
+    Icon: typeof BellRing;
+  }> = [
     {
+      key: "NEW",
       label: "Việc mới chưa nhận",
       value: newTasksCount,
-      subtitle: "Cần bấm Xác nhận nhận việc để triển khai",
+      subtitle: "Bấm để lọc việc chờ xác nhận nhận",
       accentBar: "bg-brand-sky",
       iconWrap: "bg-sky-50 text-brand-sky",
       valueColor: newTasksCount > 0 ? "text-brand-sky" : "text-ink-primary",
+      isActive: statusFilter === TASK_STATUSES.DA_CHUYEN,
       Icon: BellRing,
     },
     {
+      key: "DUE_SOON",
       label: "Sắp đến hạn (≤ 2 ngày)",
       value: dueSoonCount,
-      subtitle: "Cần ưu tiên hoàn tất & nộp minh chứng",
+      subtitle: "Bấm để lọc việc sắp đến hạn nộp",
       accentBar: "bg-brand-amber",
       iconWrap: "bg-amber-50 text-brand-amber",
       valueColor: dueSoonCount > 0 ? "text-amber-700" : "text-ink-primary",
+      isActive: urgencyQuickFilter === "DUE_SOON",
       Icon: Clock,
     },
     {
+      key: "OVERDUE",
       label: "Quá hạn nội bộ",
       value: overdueCount,
       subtitle:
         overdueCount > 0
-          ? "Cần xử lý khẩn hoặc đề nghị gia hạn"
+          ? "Bấm để lọc ngay đầu việc quá hạn"
           : "Không có đầu việc quá hạn nội bộ",
       accentBar: overdueCount > 0 ? "bg-brand-crimson" : "bg-brand-emerald",
       iconWrap:
@@ -185,16 +229,19 @@ export function TasksWorkspace({
           : "bg-emerald-50 text-brand-emerald",
       valueColor:
         overdueCount > 0 ? "text-brand-crimson" : "text-brand-emerald",
+      isActive: urgencyQuickFilter === "OVERDUE",
       Icon: AlertTriangle,
     },
     {
+      key: "WAITING_VERIFY",
       label: "Đã nộp — Chờ nghiệm thu",
       value: waitingVerifyCount,
-      subtitle: "Bộ phận đã nộp báo cáo / minh chứng",
+      subtitle: "Bấm để lọc việc đã nộp minh chứng",
       accentBar: "bg-brand-navy",
       iconWrap: "bg-blue-50 text-brand-navy",
       valueColor:
         waitingVerifyCount > 0 ? "text-brand-navy" : "text-ink-primary",
+      isActive: statusFilter === TASK_STATUSES.DA_NOP,
       Icon: CheckCircle2,
     },
   ];
@@ -203,9 +250,16 @@ export function TasksWorkspace({
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((card) => (
-          <div
-            key={card.label}
-            className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md"
+          <button
+            key={card.key}
+            type="button"
+            aria-pressed={card.isActive}
+            onClick={() => handleSelectTaskKpi(card.key)}
+            className={`relative overflow-hidden rounded-2xl border bg-white p-5 text-left transition-all duration-150 ${
+              card.isActive
+                ? "border-brand-navy shadow-md ring-2 ring-brand-navy/15"
+                : "border-slate-200/90 shadow-xs hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+            }`}
           >
             <div className={`absolute inset-x-0 top-0 h-1 ${card.accentBar}`} />
             <div className="flex items-start justify-between gap-3">
@@ -218,13 +272,20 @@ export function TasksWorkspace({
                 <card.Icon className="h-4 w-4" />
               </div>
             </div>
-            <p
-              className={`mt-2.5 text-3xl font-bold tracking-tight tabular-nums ${card.valueColor}`}
-            >
-              {formatStatNumber(card.value)}
-            </p>
+            <div className="mt-2.5 flex items-baseline justify-between gap-2">
+              <p
+                className={`text-3xl font-bold tracking-tight tabular-nums ${card.valueColor}`}
+              >
+                {formatStatNumber(card.value)}
+              </p>
+              {card.isActive ? (
+                <span className="rounded-full bg-brand-navy px-2 py-0.5 text-[10px] font-semibold text-white">
+                  Đang lọc
+                </span>
+              ) : null}
+            </div>
             <p className="mt-1.5 text-xs text-ink-muted">{card.subtitle}</p>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -334,9 +395,7 @@ export function TasksWorkspace({
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-10 text-center text-sm text-ink-muted shadow-xs">
-          Đang tải danh sách việc được giao...
-        </div>
+        <WorkspaceSkeleton variant="cards" count={3} />
       ) : filteredTasks.length === 0 ? (
         <EmptyState
           icon={<CheckSquare className="h-6 w-6" />}

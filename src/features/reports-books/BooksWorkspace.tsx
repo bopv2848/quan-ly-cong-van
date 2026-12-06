@@ -1,10 +1,19 @@
 "use client";
 
-import { BookOpen, Download, Printer } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Download,
+  Inbox,
+  Printer,
+  Send,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DateInputVN } from "@/components/common/DateInputVN";
 import { EmptyState } from "@/components/common/EmptyState";
+import { WorkspaceSkeleton } from "@/components/common/WorkspaceSkeleton";
 import { formatDateVN } from "@/utils/dateVietnam";
 import { getBookDatePresets } from "./bookDatePresets";
 import type {
@@ -100,146 +109,239 @@ export function BooksWorkspace() {
           : `NĂM ${data?.year ?? year}`;
 
   return (
-    <div className="space-y-5">
-      {/* Thống kê nhanh */}
+    <div className="space-y-6">
+      {/* Thống kê nhanh — bấm để chuyển nhanh sổ tương ứng */}
       <div className="no-print grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Sổ công văn đến ({year})</p>
-          <p className="mt-1 text-2xl font-bold text-brand-navy">
+        <button
+          type="button"
+          onClick={() => setActiveBook("SO_DEN")}
+          className={`relative overflow-hidden rounded-2xl border bg-white p-5 text-left transition-all duration-150 ${
+            activeBook === "SO_DEN"
+              ? "border-brand-navy shadow-md ring-2 ring-brand-navy/15"
+              : "border-slate-200/90 shadow-xs hover:-translate-y-0.5 hover:shadow-md"
+          }`}
+        >
+          <div className="absolute inset-x-0 top-0 h-1 bg-brand-navy" />
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-ink-muted">
+              Sổ công văn đến ({year})
+            </p>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-navy">
+              <Inbox className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-3xl font-bold tracking-tight text-brand-navy tabular-nums">
             {data?.summary.incomingCount ?? 0}
           </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Sổ công văn đi ({year})</p>
-          <p className="mt-1 text-2xl font-bold text-brand-sky">
+          <p className="mt-1 text-xs text-ink-muted">
+            Bấm để mở Sổ đăng ký văn bản đến
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveBook("SO_DI")}
+          className={`relative overflow-hidden rounded-2xl border bg-white p-5 text-left transition-all duration-150 ${
+            activeBook === "SO_DI"
+              ? "border-brand-navy shadow-md ring-2 ring-brand-navy/15"
+              : "border-slate-200/90 shadow-xs hover:-translate-y-0.5 hover:shadow-md"
+          }`}
+        >
+          <div className="absolute inset-x-0 top-0 h-1 bg-brand-sky" />
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-ink-muted">
+              Sổ công văn đi ({year})
+            </p>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-brand-sky">
+              <Send className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-3xl font-bold tracking-tight text-brand-sky tabular-nums">
             {data?.summary.outgoingCount ?? 0}
           </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Tỷ lệ hoàn thành đúng hạn</p>
-          <p className="mt-1 text-2xl font-bold text-brand-emerald">
+          <p className="mt-1 text-xs text-ink-muted">
+            Bấm để mở Sổ đăng ký văn bản đi
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveBook("THEO_DOI_NHIEM_VU")}
+          className={`relative overflow-hidden rounded-2xl border bg-white p-5 text-left transition-all duration-150 ${
+            activeBook === "THEO_DOI_NHIEM_VU"
+              ? "border-brand-navy shadow-md ring-2 ring-brand-navy/15"
+              : "border-slate-200/90 shadow-xs hover:-translate-y-0.5 hover:shadow-md"
+          }`}
+        >
+          <div className="absolute inset-x-0 top-0 h-1 bg-brand-emerald" />
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-ink-muted">
+              Tỷ lệ hoàn thành đúng hạn
+            </p>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-brand-emerald">
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-3xl font-bold tracking-tight text-brand-emerald tabular-nums">
             {data?.summary.onTimeRatePercent ?? 100}%
           </p>
-          <p className="text-xs text-slate-500">
-            {data?.summary.tasksOnTime ?? 0}/{data?.summary.tasksCompleted ?? 0} việc đã xong
+          <p className="mt-1 text-xs text-ink-muted">
+            {data?.summary.tasksOnTime ?? 0}/{data?.summary.tasksCompleted ?? 0}{" "}
+            việc đã hoàn thành đúng hạn
           </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Nhiệm vụ đang quá hạn</p>
-          <p className="mt-1 text-2xl font-bold text-brand-crimson">
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveBook("THEO_DOI_NHIEM_VU")}
+          className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md"
+        >
+          <div
+            className={`absolute inset-x-0 top-0 h-1 ${
+              (data?.summary.tasksOverdue ?? 0) > 0
+                ? "bg-brand-crimson"
+                : "bg-brand-emerald"
+            }`}
+          />
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-ink-muted">
+              Nhiệm vụ đang quá hạn
+            </p>
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                (data?.summary.tasksOverdue ?? 0) > 0
+                  ? "bg-red-50 text-brand-crimson"
+                  : "bg-emerald-50 text-brand-emerald"
+              }`}
+            >
+              <AlertTriangle className="h-4 w-4" />
+            </span>
+          </div>
+          <p
+            className={`mt-2.5 text-3xl font-bold tracking-tight tabular-nums ${
+              (data?.summary.tasksOverdue ?? 0) > 0
+                ? "text-brand-crimson"
+                : "text-brand-emerald"
+            }`}
+          >
             {data?.summary.tasksOverdue ?? 0}
           </p>
-          <p className="text-xs text-slate-500">
-            Tổng đầu việc: {data?.summary.tasksTotal ?? 0}
+          <p className="mt-1 text-xs text-ink-muted">
+            Tổng đầu việc theo dõi: {data?.summary.tasksTotal ?? 0}
           </p>
-        </div>
+        </button>
       </div>
 
       {/* Thanh điều khiển */}
-      <div className="no-print space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="no-print space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: "SO_DEN" as BookType, label: "Sổ công văn đến" },
-            { id: "SO_DI" as BookType, label: "Sổ công văn đi" },
-            { id: "THEO_DOI_NHIEM_VU" as BookType, label: "Bảng theo dõi nhiệm vụ" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveBook(tab.id)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                activeBook === tab.id
-                  ? "bg-brand-navy text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium"
-          >
-            {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-              <option key={y} value={y}>
-                Năm {y}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium"
-          >
-            <option value="">Tất cả bộ phận</option>
-            {(data?.departments ?? []).map((dept) => (
-              <option key={dept.id} value={dept.id}>
-                {dept.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="w-44">
-              <DateInputVN
-                value={fromDate}
-                onChange={setFromDate}
-                placeholder="Từ dd/mm/yyyy"
-                ariaLabel="Lọc sổ từ ngày"
-                className="py-1.5 text-xs"
-              />
-            </div>
-            <span className="text-xs text-slate-400">–</span>
-            <div className="w-44">
-              <DateInputVN
-                value={toDate}
-                onChange={setToDate}
-                placeholder="Đến dd/mm/yyyy"
-                ariaLabel="Lọc sổ đến ngày"
-                className="py-1.5 text-xs"
-              />
-            </div>
-            {fromDate || toDate ? (
+          <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100/80 p-1">
+            {[
+              { id: "SO_DEN" as BookType, label: "Sổ công văn đến" },
+              { id: "SO_DI" as BookType, label: "Sổ công văn đi" },
+              {
+                id: "THEO_DOI_NHIEM_VU" as BookType,
+                label: "Bảng theo dõi nhiệm vụ",
+              },
+            ].map((tab) => (
               <button
+                key={tab.id}
                 type="button"
-                onClick={() => {
-                  setFromDate("");
-                  setToDate("");
-                }}
-                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                onClick={() => setActiveBook(tab.id)}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  activeBook === tab.id
+                    ? "bg-brand-navy text-white shadow-xs"
+                    : "text-ink-muted hover:text-ink-primary"
+                }`}
               >
-                Xóa ngày
+                {tab.label}
               </button>
-            ) : null}
+            ))}
           </div>
 
-          <a
-            href={exportUrl}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-emerald px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Xuất Excel (.xlsx)</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              aria-label="Chọn năm sổ văn bản"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
+            >
+              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
+                <option key={y} value={y}>
+                  Năm {y}
+                </option>
+              ))}
+            </select>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-navy/30 bg-white px-3.5 py-2 text-xs font-semibold text-brand-navy hover:bg-brand-navy/5"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            <span>In sổ (có khung ký)</span>
-          </button>
-        </div>
+            <select
+              value={departmentId}
+              onChange={(e) => setDepartmentId(e.target.value)}
+              aria-label="Lọc theo bộ phận"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="">Tất cả bộ phận</option>
+              {(data?.departments ?? []).map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="w-40">
+                <DateInputVN
+                  value={fromDate}
+                  onChange={setFromDate}
+                  placeholder="Từ dd/mm/yyyy"
+                  ariaLabel="Lọc sổ từ ngày"
+                  className="rounded-xl border-slate-200 py-1.5 text-xs"
+                />
+              </div>
+              <span className="text-xs text-slate-400">–</span>
+              <div className="w-40">
+                <DateInputVN
+                  value={toDate}
+                  onChange={setToDate}
+                  placeholder="Đến dd/mm/yyyy"
+                  ariaLabel="Lọc sổ đến ngày"
+                  className="rounded-xl border-slate-200 py-1.5 text-xs"
+                />
+              </div>
+              {fromDate || toDate ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate("");
+                    setToDate("");
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-slate-100 hover:text-ink-primary"
+                >
+                  Xóa ngày
+                </button>
+              ) : null}
+            </div>
+
+            <a
+              href={exportUrl}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-emerald px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Xuất Excel (.xlsx)</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-navy/25 bg-white px-3.5 py-2 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-navy hover:bg-brand-navy hover:text-white"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>In sổ (có khung ký)</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
-          <span className="text-xs font-medium text-slate-500">Lọc nhanh:</span>
+          <span className="text-xs font-semibold text-ink-muted">Lọc nhanh:</span>
           {getBookDatePresets().map((preset) => {
             const isSelected =
               fromDate === preset.fromDate && toDate === preset.toDate;
@@ -257,10 +359,10 @@ export function BooksWorkspace() {
                     setToDate(preset.toDate);
                   }
                 }}
-                className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isSelected
                     ? "border-brand-sky bg-brand-sky text-white"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    : "border-slate-200 bg-slate-50 text-ink-primary hover:bg-slate-100"
                 }`}
               >
                 {preset.label}
@@ -272,11 +374,9 @@ export function BooksWorkspace() {
 
       {/* Bảng dữ liệu sổ + Khung ký nhận */}
       {loading || !data ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Đang tải dữ liệu sổ văn bản...
-        </div>
+        <WorkspaceSkeleton variant="table" count={5} />
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs print:border-none print:p-0 print:shadow-none">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs print:border-none print:p-0 print:shadow-none">
           <div className="mb-4 hidden justify-between text-xs print:flex">
             <div className="text-center">
               <p className="uppercase">{data.settings.governingBody}</p>
@@ -442,33 +542,38 @@ export function BooksWorkspace() {
       )}
 
       {data && data.departmentStats.length > 0 ? (
-        <div className="no-print rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h3 className="mb-3 text-sm font-bold text-brand-navy">
+        <div className="no-print overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+          <h3 className="mb-3.5 text-sm font-bold text-ink-primary">
             Thống kê đúng hạn theo từng bộ phận / tổ chuyên môn
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] font-bold tracking-wider text-ink-muted uppercase">
                 <tr>
-                  <th className="px-3 py-2">Bộ phận</th>
-                  <th className="px-3 py-2">Tổng việc</th>
-                  <th className="px-3 py-2">Đã hoàn thành</th>
-                  <th className="px-3 py-2">Đúng hạn</th>
-                  <th className="px-3 py-2">Đang quá hạn</th>
+                  <th className="px-3.5 py-2.5">Bộ phận</th>
+                  <th className="px-3.5 py-2.5">Tổng việc</th>
+                  <th className="px-3.5 py-2.5">Đã hoàn thành</th>
+                  <th className="px-3.5 py-2.5">Đúng hạn</th>
+                  <th className="px-3.5 py-2.5">Đang quá hạn</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.departmentStats.map((stat) => (
-                  <tr key={stat.departmentName}>
-                    <td className="px-3 py-2 font-semibold text-slate-900">
+                  <tr
+                    key={stat.departmentName}
+                    className="transition-colors hover:bg-blue-50/35"
+                  >
+                    <td className="px-3.5 py-2.5 font-semibold text-ink-primary">
                       {stat.departmentName}
                     </td>
-                    <td className="px-3 py-2">{stat.total}</td>
-                    <td className="px-3 py-2">{stat.completed}</td>
-                    <td className="px-3 py-2 font-semibold text-brand-emerald">
+                    <td className="px-3.5 py-2.5 tabular-nums">{stat.total}</td>
+                    <td className="px-3.5 py-2.5 tabular-nums">
+                      {stat.completed}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-semibold text-brand-emerald tabular-nums">
                       {stat.onTime}
                     </td>
-                    <td className="px-3 py-2 font-semibold text-brand-crimson">
+                    <td className="px-3.5 py-2.5 font-semibold text-brand-crimson tabular-nums">
                       {stat.overdue}
                     </td>
                   </tr>
