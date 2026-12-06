@@ -24,7 +24,6 @@ import { NAV_ITEMS, type NavItem } from "@/constants/statuses";
 import { createSupabaseBrowserClient } from "@/services/supabase/client";
 import type { CurrentUserContext } from "@/types/domain.types";
 import { cn } from "@/utils/cn";
-import { FontSizeSwitcher } from "./FontSizeSwitcher";
 import { NotificationBell } from "./NotificationBell";
 
 const ICON_MAP: Record<NavItem["iconName"], typeof LayoutDashboard> = {
@@ -150,7 +149,6 @@ export function DashboardShell({
         </div>
 
         <div className="space-y-2">
-          <FontSizeSwitcher />
           <NotificationBell />
           <Link
             href="/doi-mat-khau"

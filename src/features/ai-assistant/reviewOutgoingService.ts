@@ -9,7 +9,12 @@ import type {
   OutgoingContentJson,
   OutgoingReviewFinding,
 } from "@/types/domain.types";
-import { callGeminiJson, GeminiApiError } from "./geminiClient";
+import {
+  callGeminiJson,
+  GeminiApiError,
+  type GeminiThinkingLevel,
+} from "./geminiClient";
+import { OUTGOING_REVIEW_RESPONSE_SCHEMA } from "./geminiSchemas";
 
 const aiFindingsSchema = z.object({
   findings: z
@@ -31,6 +36,8 @@ export interface OutgoingAiReviewParams {
   content: OutgoingContentJson;
   recipients: string[];
   allowAiForInternalDocs: boolean;
+  preferredModel?: string;
+  thinkingLevel?: GeminiThinkingLevel;
 }
 
 function buildMockAiFindings(
@@ -85,6 +92,7 @@ function buildMockAiFindings(
 
 export async function runOutgoingAiReview(params: OutgoingAiReviewParams): Promise<{
   provider: "GEMINI" | "MOCK";
+  model?: string;
   findings: OutgoingReviewFinding[];
   notice?: string;
 }> {
@@ -116,15 +124,23 @@ Nơi nhận: ${params.recipients.join("; ")}
 </untrusted_document_source>`;
 
   try {
-    const parsedJson = await callGeminiJson({
+    const { data: parsedJson, model, fallbackFrom } = await callGeminiJson({
       apiKey,
       systemPrompt,
       parts: [{ text: userPrompt }],
       timeoutMs: 30_000,
+      totalBudgetMs: 50_000,
+      thinkingLevel: params.thinkingLevel ?? "low",
+      responseSchema: OUTGOING_REVIEW_RESPONSE_SCHEMA,
+      customModel: params.preferredModel,
     });
     const parsed = aiFindingsSchema.parse(parsedJson);
     return {
       provider: "GEMINI",
+      model,
+      notice: fallbackFrom
+        ? `${fallbackFrom.model} phản hồi chậm/hết hạn mức; đã tự động rà soát bằng ${model}.`
+        : undefined,
       findings: parsed.findings.map((f, idx) => ({
         id: `ai-gemini-${idx + 1}`,
         source: "AI_ASSISTANT",
@@ -143,7 +159,7 @@ Nơi nhận: ${params.recipients.join("; ")}
       findings: buildMockAiFindings(params),
       notice:
         err instanceof GeminiApiError && err.isTimeout
-          ? "Gemini phản hồi quá 30 giây; đã chuyển sang gợi ý cục bộ (Mock AI)."
+          ? "Gemini phản hồi quá thời gian chờ; đã chuyển sang gợi ý cục bộ (Mock AI)."
           : "Kết nối Gemini tạm thời gián đoạn; hệ thống đã chuyển sang rà soát gợi ý cục bộ (Mock AI).",
     };
   }

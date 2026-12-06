@@ -1,12 +1,26 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/common/PageHeader";
+import {
+  fetchDashboardData,
+  type DashboardPayload,
+} from "@/features/dashboard/dashboardQueryService";
 import { DashboardWorkspace } from "@/features/dashboard/DashboardWorkspace";
 import { getCurrentUserContext } from "@/services/security/policyGuard";
+import { isServiceRoleConfigured } from "@/services/supabase/config";
 
 export const dynamic = "force-dynamic";
 
 export default async function TongQuanPage() {
   const ctx = await getCurrentUserContext();
+  let initialData: DashboardPayload | null = null;
+
+  if (ctx && isServiceRoleConfigured()) {
+    try {
+      initialData = await fetchDashboardData(ctx);
+    } catch {
+      initialData = null;
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -38,6 +52,7 @@ export default async function TongQuanPage() {
       <DashboardWorkspace
         roleCodes={ctx?.roleCodes ?? []}
         canViewBusinessDocs={Boolean(ctx?.canViewBusinessDocs)}
+        initialData={initialData}
       />
     </div>
   );

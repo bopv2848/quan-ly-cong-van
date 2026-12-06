@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import { uploadDocumentFileClient } from "@/services/files/clientUploadService";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   DELIVERY_MODES,
@@ -78,18 +79,17 @@ export function OutgoingDispatchPanel({
     if (!file) return;
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("confidentiality_level", "THUONG");
-      fd.append("owner_entity_type", "outgoing_documents");
-      fd.append("owner_entity_id", doc.id);
-      const res = await fetch("/api/files/upload", { method: "POST", body: fd });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.error ?? "Không tải lên được tệp bằng chứng.");
+      const result = await uploadDocumentFileClient({
+        file,
+        confidentialityLevel: "THUONG",
+        ownerEntityType: "outgoing_documents",
+        ownerEntityId: doc.id,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
         return;
       }
-      setEvidenceFiles((prev) => [...prev, json.data.file as DocumentFile]);
+      setEvidenceFiles((prev) => [...prev, result.file]);
       toast.success("Đã tải tệp bằng chứng ký/đóng dấu/gửi.");
     } catch {
       toast.error("Lỗi kết nối khi tải tệp.");

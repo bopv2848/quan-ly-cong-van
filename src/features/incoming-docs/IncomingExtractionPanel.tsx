@@ -1,13 +1,33 @@
 "use client";
 
-import { AlertTriangle, Bot, CheckCircle2, ClipboardPaste, Lock, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  ClipboardPaste,
+  Loader2,
+  Lock,
+  Sparkles,
+} from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import {
+  getGeminiModelDisplayName,
+  getThinkingLevelShortLabel,
+  supportsThinkingLevelModel,
+} from "@/constants/aiModels";
 import type { DocumentExtraction } from "@/types/domain.types";
 import { formatIsoDatesInTextVN } from "@/utils/dateVietnam";
+import type { IncomingAiRuntimeConfig } from "./useIncomingDocDetail";
+
+const LARGE_FILE_THRESHOLD_BYTES = 15 * 1024 * 1024;
 
 interface IncomingExtractionPanelProps {
   latestExt: DocumentExtraction | null;
   runningAi: boolean;
+  aiRunMode: "AUTO" | "MOCK" | "MANUAL" | null;
+  aiConfig?: IncomingAiRuntimeConfig;
+  primaryFileSize: number | null;
   aiBlockedBanner: string | null;
   fallbackNotice: string | null;
   manualRequirementsText: string;
@@ -24,9 +44,35 @@ function parsePageNumber(pageRef: string): number {
   return m ? Math.max(1, Number(m[0])) : 1;
 }
 
+function getAiProgressStageText(
+  elapsedSeconds: number,
+  isLargeFile: boolean
+): string {
+  if (elapsedSeconds < 5) {
+    return isLargeFile
+      ? "Tệp >15MB — đang tải tạm qua Gemini Files API (sẽ tự xóa sau khi đọc xong)..."
+      : "Đang kiểm tra độ Mật cục bộ và gửi tệp tới Google Gemini...";
+  }
+  if (elapsedSeconds < 19) {
+    return "AI đang đọc từng trang PDF, bảng biểu và trích xuất dẫn chiếu chính xác...";
+  }
+  if (elapsedSeconds < 40) {
+    return "Văn bản nhiều trang/chi tiết — AI đang đối chiếu hạn xử lý và gợi ý phân công tổ...";
+  }
+  return "Đang hoàn tất phản hồi (hoặc tự động chuyển sang model dự phòng tốc độ cao hơn)...";
+}
+
+function estimateProgressPercent(elapsedSeconds: number): number {
+  if (elapsedSeconds <= 0) return 8;
+  return Math.min(92, Math.round(8 + (1 - Math.exp(-elapsedSeconds / 18)) * 84));
+}
+
 export function IncomingExtractionPanel({
   latestExt,
   runningAi,
+  aiRunMode,
+  aiConfig,
+  primaryFileSize,
   aiBlockedBanner,
   fallbackNotice,
   manualRequirementsText,
@@ -37,6 +83,27 @@ export function IncomingExtractionPanel({
   onSaveManualExtraction,
   onJumpToPage,
 }: IncomingExtractionPanelProps) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!runningAi) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [runningAi]);
+
+  const activeModelId = aiConfig?.model ?? "gemini-4-hydrogen";
+  const activeModelName = getGeminiModelDisplayName(activeModelId);
+  const activeThinkingLevel = aiConfig?.thinkingLevel ?? "medium";
+  const isLargeFile =
+    primaryFileSize !== null && primaryFileSize > LARGE_FILE_THRESHOLD_BYTES;
+  const progressPercent = estimateProgressPercent(elapsedSeconds);
+
   return (
     <section className="rounded-xl border border-sky-200 bg-sky-50/40 p-5 shadow-xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -53,8 +120,16 @@ export function IncomingExtractionPanel({
             onClick={() => onRunExtraction("AUTO")}
             className="inline-flex items-center gap-1 rounded-lg bg-brand-sky px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>{runningAi ? "Đang phân tích..." : "Chạy AI tự động"}</span>
+            {runningAi && aiRunMode === "AUTO" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {runningAi && aiRunMode === "AUTO"
+                ? `Đang phân tích (${elapsedSeconds}s)...`
+                : "Chạy AI tự động"}
+            </span>
           </button>
           <button
             type="button"
@@ -66,6 +141,39 @@ export function IncomingExtractionPanel({
           </button>
         </div>
       </div>
+
+      {runningAi && aiRunMode === "AUTO" ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-3 rounded-lg border border-sky-300 bg-white p-3.5 shadow-2xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-brand-navy">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand-sky" />
+              <span>
+                Đang đọc PDF bằng {activeModelName}
+                {supportsThinkingLevelModel(activeModelId)
+                  ? ` (suy luận: ${getThinkingLevelShortLabel(activeThinkingLevel)})`
+                  : ""}
+                ...
+              </span>
+            </div>
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 font-mono text-xs font-bold text-brand-navy">
+              {elapsedSeconds}s
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-brand-sky transition-all duration-500"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-slate-600">
+            {getAiProgressStageText(elapsedSeconds, isLargeFile)}
+          </p>
+        </div>
+      ) : null}
 
       {aiBlockedBanner ? (
         <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
@@ -86,9 +194,14 @@ export function IncomingExtractionPanel({
       {latestExt ? (
         <div className="space-y-3 rounded-lg border border-sky-200 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <StatusBadge
-                label={`Nguồn: ${latestExt.provider}`}
+                label={
+                  latestExt.provider === "GEMINI" &&
+                  latestExt.structured_payload.model_used
+                    ? `Nguồn: GEMINI (${latestExt.structured_payload.model_used})`
+                    : `Nguồn: ${latestExt.provider}`
+                }
                 tone={latestExt.provider === "MANUAL" ? "emerald" : "sky"}
               />
               {latestExt.has_unverified_flags && !latestExt.is_confirmed_by_clerk ? (

@@ -15,27 +15,84 @@ interface NotificationRow {
   created_at: string;
 }
 
+interface NotificationSnapshot {
+  items: NotificationRow[];
+  unreadCount: number;
+  fetchedAt: number;
+}
+
+const NOTIF_CACHE_TTL_MS = 10_000;
+let sharedSnapshot: NotificationSnapshot | null = null;
+let inflightFetch: Promise<NotificationSnapshot | null> | null = null;
+const subscribers = new Set<(snap: NotificationSnapshot) => void>();
+
+function broadcastSnapshot(snap: NotificationSnapshot) {
+  sharedSnapshot = snap;
+  subscribers.forEach((listener) => listener(snap));
+}
+
+async function fetchNotificationsShared(force = false): Promise<void> {
+  if (
+    !force &&
+    sharedSnapshot &&
+    Date.now() - sharedSnapshot.fetchedAt < NOTIF_CACHE_TTL_MS
+  ) {
+    return;
+  }
+
+  if (!inflightFetch) {
+    inflightFetch = (async () => {
+      try {
+        const res = await fetch("/api/notifications");
+        const json = await res.json();
+        if (res.ok && json.success) {
+          const snap: NotificationSnapshot = {
+            items: (json.data.items ?? []) as NotificationRow[],
+            unreadCount: Number(json.data.unreadCount ?? 0),
+            fetchedAt: Date.now(),
+          };
+          broadcastSnapshot(snap);
+          return snap;
+        }
+      } catch {
+        // Im lặng khi mất kết nối tạm thời
+      } finally {
+        inflightFetch = null;
+      }
+      return null;
+    })();
+  }
+
+  await inflightFetch;
+}
+
 export function NotificationBell({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<NotificationRow[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [items, setItems] = useState<NotificationRow[]>(
+    () => sharedSnapshot?.items ?? []
+  );
+  const [unreadCount, setUnreadCount] = useState(
+    () => sharedSnapshot?.unreadCount ?? 0
+  );
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      const res = await fetch("/api/notifications");
-      const json = await res.json();
-      if (res.ok && json.success) {
-        setItems((json.data.items ?? []) as NotificationRow[]);
-        setUnreadCount(Number(json.data.unreadCount ?? 0));
-      }
-    } catch {
-      // Im lặng khi mất kết nối tạm thời
-    }
+  const loadNotifications = useCallback(async (force = false) => {
+    await fetchNotificationsShared(force);
   }, []);
 
   useEffect(() => {
-    void loadNotifications();
+    const listener = (snap: NotificationSnapshot) => {
+      setItems(snap.items);
+      setUnreadCount(snap.unreadCount);
+    };
+    subscribers.add(listener);
+    if (sharedSnapshot) {
+      listener(sharedSnapshot);
+    }
+    void loadNotifications(false);
+    return () => {
+      subscribers.delete(listener);
+    };
   }, [loadNotifications]);
 
   async function markAllRead() {
@@ -44,7 +101,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mark_all: true }),
     });
-    await loadNotifications();
+    await loadNotifications(true);
   }
 
   async function handleSelect(item: NotificationRow) {
@@ -54,7 +111,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id }),
       });
-      await loadNotifications();
+      await loadNotifications(true);
     }
     setOpen(false);
     if (item.target_url) {
@@ -69,7 +126,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
         onClick={() => {
           const next = !open;
           setOpen(next);
-          if (next) void loadNotifications();
+          if (next) void loadNotifications(true);
         }}
         className={
           compact

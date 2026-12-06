@@ -15,7 +15,7 @@ import type {
   IncomingDocument,
 } from "@/types/domain.types";
 import { runGeminiIncomingExtraction } from "./geminiAdapter";
-import { GeminiApiError } from "./geminiClient";
+import { GeminiApiError, type GeminiThinkingLevel } from "./geminiClient";
 import {
   runMockIncomingExtraction,
   type ExtractionContextInput,
@@ -119,7 +119,7 @@ export async function executeIncomingExtraction(params: {
           .order("sort_order", { ascending: true }),
         admin
           .from("school_settings")
-          .select("allow_ai_for_internal_docs")
+          .select("*")
           .limit(1)
           .maybeSingle(),
       ]
@@ -149,11 +149,21 @@ export async function executeIncomingExtraction(params: {
 
     if (canUseGemini) {
       try {
-        payload = await runGeminiIncomingExtraction({
+        const geminiResult = await runGeminiIncomingExtraction({
           ...contextInput,
           fileBuffer,
           fileMimeType: primaryFile?.mime_type ?? null,
+          preferredModel:
+            typeof settings?.ai_gemini_model === "string"
+              ? settings.ai_gemini_model
+              : undefined,
+          thinkingLevel:
+            typeof settings?.ai_thinking_level === "string"
+              ? (settings.ai_thinking_level as GeminiThinkingLevel)
+              : undefined,
         });
+        payload = geminiResult.payload;
+        fallbackNotice = geminiResult.fallbackNotice;
         provider = "GEMINI";
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : "Lỗi không xác định";
@@ -172,7 +182,7 @@ export async function executeIncomingExtraction(params: {
             "Gemini API tạm thời vượt hạn mức gọi miễn phí (429); hệ thống đã tự động chuyển sang Mock AI.";
         } else if (err instanceof GeminiApiError && err.isTimeout) {
           fallbackNotice =
-            "Gemini đọc tệp quá thời gian chờ (45 giây); hệ thống đã chuyển sang Mock AI để không gián đoạn xử lý.";
+            "Gemini đọc tệp quá thời gian chờ (kể cả model dự phòng); hệ thống đã chuyển sang Mock AI để không gián đoạn xử lý.";
         } else {
           fallbackNotice =
             "Kết nối Gemini AI tạm thời gián đoạn; hệ thống đã tự động chuyển sang Mock AI (Cần đối chiếu).";
@@ -233,6 +243,7 @@ export async function executeIncomingExtraction(params: {
     metadata: {
       extraction_id: inserted.id,
       provider,
+      model_used: payload.model_used ?? null,
       has_unverified_flags: hasUnverifiedFlags,
     },
     ipAddress,

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  ALLOWED_GEMINI_MODELS,
+  ALLOWED_THINKING_LEVELS,
+} from "@/constants/aiModels";
 import { NUMBERING_MODES } from "@/constants/statuses";
 import {
   extractRequestIp,
@@ -29,6 +33,8 @@ const updateSettingsSchema = z.object({
   working_days: z.array(z.number().int().min(0).max(6)).min(1),
   deadline_warning_days: z.number().int().min(1).max(30),
   allow_ai_for_internal_docs: z.boolean(),
+  ai_gemini_model: z.enum(ALLOWED_GEMINI_MODELS).optional(),
+  ai_thinking_level: z.enum(ALLOWED_THINKING_LEVELS).optional(),
 });
 
 export async function GET() {
@@ -89,6 +95,12 @@ export async function PATCH(request: Request) {
     .single();
 
   if (error) {
+    if (/ai_gemini_model|ai_thinking_level/i.test(error.message)) {
+      return apiError(
+        "CSDL chưa có cột cấu hình AI (ai_gemini_model / ai_thinking_level). Vui lòng chạy file SQL migration 010_ai_model_settings.sql trên Supabase trước khi lưu.",
+        500
+      );
+    }
     return apiError(`Cập nhật cấu hình thất bại: ${error.message}`, 500);
   }
 

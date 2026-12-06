@@ -2,7 +2,7 @@
 
 import { ClipboardCheck, Send } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -20,6 +20,7 @@ import type {
   TaskItem,
 } from "@/types/domain.types";
 import { formatDateVN, formatIsoDatesInTextVN } from "@/utils/dateVietnam";
+import type { ApprovalsInitialData } from "./approvalsQueryService";
 import {
   DirectiveApprovalCard,
   type ApprovalUserOption,
@@ -29,22 +30,35 @@ interface ApprovalsWorkspaceProps {
   currentUserId: string;
   canApprove: boolean;
   canDispatch: boolean;
+  initialData?: ApprovalsInitialData | null;
 }
 
 export function ApprovalsWorkspace({
   currentUserId,
   canApprove,
   canDispatch,
+  initialData = null,
 }: ApprovalsWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<
     "CHO_DUYET" | "CHO_CHUYEN_GIAO" | "GIA_HAN" | "CHO_DUYET_DI"
   >("CHO_DUYET");
-  const [docs, setDocs] = useState<IncomingDocument[]>([]);
-  const [outgoingDocs, setOutgoingDocs] = useState<OutgoingDocument[]>([]);
-  const [extensionTasks, setExtensionTasks] = useState<TaskItem[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [users, setUsers] = useState<ApprovalUserOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [docs, setDocs] = useState<IncomingDocument[]>(
+    initialData?.docs ?? []
+  );
+  const [outgoingDocs, setOutgoingDocs] = useState<OutgoingDocument[]>(
+    initialData?.outgoingDocs ?? []
+  );
+  const [extensionTasks, setExtensionTasks] = useState<TaskItem[]>(
+    initialData?.extensionTasks ?? []
+  );
+  const [departments, setDepartments] = useState<Department[]>(
+    initialData?.departments ?? []
+  );
+  const [users, setUsers] = useState<ApprovalUserOption[]>(
+    initialData?.users ?? []
+  );
+  const [loading, setLoading] = useState(!initialData);
+  const skipInitialFetchRef = useRef(Boolean(initialData));
   const [actingTaskId, setActingTaskId] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -84,6 +98,10 @@ export function ApprovalsWorkspace({
   }, []);
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     void loadAll();
   }, [loadAll]);
 

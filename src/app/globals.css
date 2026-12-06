@@ -33,14 +33,6 @@
   color-scheme: light;
 }
 
-html[data-font-scale="large"] {
-  font-size: 108%;
-}
-
-html[data-font-scale="xlarge"] {
-  font-size: 116%;
-}
-
 body {
   background-color: var(--color-surface);
   color: #0f172a;

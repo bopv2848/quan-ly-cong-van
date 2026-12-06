@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateAttachableDocumentFiles } from "@/services/security/fileOwnership";
+import {
+  buildPrivateUploadBucketPath,
+  signUploadTicket,
+  verifyUploadTicket,
+} from "@/services/security/uploadTicketService";
 import { hasValidFileMagicBytes, isValidUuid } from "@/utils/validators";
 
 interface MockDocFileRow {
@@ -146,4 +151,74 @@ test("400 kiểm tra magic bytes ngăn giả mạo Content-Type và xác thực 
   assert.equal(isValidUuid("11111111-1111-4111-8111-111111111111"), true);
   assert.equal(isValidUuid("not-a-uuid"), false);
   assert.equal(isValidUuid("11111111-1111-4111-8111-111111111111' OR 1=1--"), false);
+});
+
+test("Direct Signed Upload HMAC ticket chống giả mạo đường dẫn, đánh tráo người dùng và hết hạn", () => {
+  const secret = "test-service-role-secret-for-hmac-verification";
+  const userA = "11111111-1111-4111-8111-111111111111";
+  const userB = "22222222-2222-4222-8222-222222222222";
+  const bucketPath = buildPrivateUploadBucketPath("ke-hoach-lon-35mb.pdf");
+
+  const validTicket = signUploadTicket(
+    {
+      userId: userA,
+      bucketPath,
+      originalFilename: "ke-hoach-lon-35mb.pdf",
+      mimeType: "application/pdf",
+      declaredSize: 35 * 1024 * 1024,
+      confidentialityLevel: "THUONG",
+      ownerEntityType: null,
+      ownerEntityId: null,
+      exp: Date.now() + 60_000,
+    },
+    secret
+  );
+
+  const verifiedOk = verifyUploadTicket(validTicket, userA, secret);
+  assert.equal(verifiedOk.ok, true);
+  if (verifiedOk.ok) {
+    assert.equal(verifiedOk.payload.bucketPath, bucketPath);
+  }
+
+  // Chặn người dùng khác sử dụng phiếu tải của userA
+  const wrongUser = verifyUploadTicket(validTicket, userB, secret);
+  assert.equal(wrongUser.ok, false);
+
+  // Chặn phiếu bị sửa chữ ký / nội dung
+  const tampered = `${validTicket.slice(0, -4)}AAAA`;
+  assert.equal(verifyUploadTicket(tampered, userA, secret).ok, false);
+
+  // Chặn phiếu đã hết hạn
+  const expiredTicket = signUploadTicket(
+    {
+      userId: userA,
+      bucketPath,
+      originalFilename: "old.pdf",
+      mimeType: "application/pdf",
+      declaredSize: 5_000_000,
+      confidentialityLevel: "THUONG",
+      ownerEntityType: null,
+      ownerEntityId: null,
+      exp: Date.now() - 1_000,
+    },
+    secret
+  );
+  assert.equal(verifyUploadTicket(expiredTicket, userA, secret).ok, false);
+
+  // Chặn đường dẫn traversal '..'
+  const badPathTicket = signUploadTicket(
+    {
+      userId: userA,
+      bucketPath: "2026/12/../../secret.pdf",
+      originalFilename: "secret.pdf",
+      mimeType: "application/pdf",
+      declaredSize: 1000,
+      confidentialityLevel: "THUONG",
+      ownerEntityType: null,
+      ownerEntityId: null,
+      exp: Date.now() + 60_000,
+    },
+    secret
+  );
+  assert.equal(verifyUploadTicket(badPathTicket, userA, secret).ok, false);
 });

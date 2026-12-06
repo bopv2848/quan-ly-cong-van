@@ -79,6 +79,8 @@ export function OutgoingReviewPanel({
       }
       if (json.data?.notice) {
         toast.info(json.data.notice as string);
+      } else if (json.data?.aiModel) {
+        toast.success(`${okMsg} (${json.data.aiModel as string})`);
       } else {
         toast.success(okMsg);
       }

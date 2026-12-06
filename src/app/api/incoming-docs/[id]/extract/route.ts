@@ -9,6 +9,8 @@ import type { DocumentFile, IncomingDocument } from "@/types/domain.types";
 import { apiError, apiOk } from "@/utils/apiResponse";
 import { isValidUuid } from "@/utils/validators";
 
+export const maxDuration = 60;
+
 const extractRequestSchema = z.object({
   mode: z.enum(["AUTO", "MOCK", "MANUAL"]).default("AUTO"),
   manualPayload: z

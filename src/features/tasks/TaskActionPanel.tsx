@@ -14,8 +14,13 @@ import {
 } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import {
+  uploadDocumentFileClient,
+  type UploadProgressInfo,
+} from "@/services/files/clientUploadService";
 import { DateInputVN } from "@/components/common/DateInputVN";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { UploadProgressBar } from "@/components/common/UploadProgressBar";
 import {
   TASK_STATUS_LABELS,
   TASK_STATUS_TONES,
@@ -61,6 +66,8 @@ export function TaskActionPanel({
   const [submitNote, setSubmitNote] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<DocumentFile[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadProgressInfo | null>(null);
   const [returnNote, setReturnNote] = useState("");
 
   const isLeadMember = userDepartmentIds.includes(task.lead_department_id);
@@ -110,18 +117,17 @@ export function TaskActionPanel({
     try {
       const uploaded: DocumentFile[] = [];
       for (const file of selected) {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("confidentiality_level", "THUONG");
-        fd.append("owner_entity_type", "tasks");
-        fd.append("owner_entity_id", task.id);
-
-        const res = await fetch("/api/files/upload", { method: "POST", body: fd });
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          toast.error(json.error ?? `Lỗi tải lên ${file.name}.`);
+        const result = await uploadDocumentFileClient({
+          file,
+          confidentialityLevel: "THUONG",
+          ownerEntityType: "tasks",
+          ownerEntityId: task.id,
+          onProgress: setUploadProgress,
+        });
+        if (!result.ok) {
+          toast.error(result.error);
         } else {
-          uploaded.push(json.data.file as DocumentFile);
+          uploaded.push(result.file);
         }
       }
       if (uploaded.length > 0) {
@@ -132,6 +138,7 @@ export function TaskActionPanel({
       toast.error("Lỗi kết nối khi tải tệp minh chứng.");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       e.target.value = "";
     }
   }
@@ -469,8 +476,10 @@ export function TaskActionPanel({
               <UploadCloud className="h-4 w-4" />
               <span>
                 {uploading
-                  ? "Đang tải tệp..."
-                  : "Đính kèm tệp minh chứng (PDF/DOCX/PNG/JPG)"}
+                  ? uploadProgress
+                    ? `Đang tải tệp (${uploadProgress.percent}%)...`
+                    : "Đang tải tệp..."
+                  : "Đính kèm tệp minh chứng (PDF/DOCX/PNG/JPG • tối đa 50MB)"}
               </span>
               <input
                 type="file"
@@ -480,6 +489,11 @@ export function TaskActionPanel({
                 className="hidden"
               />
             </label>
+            {uploadProgress ? (
+              <div className="mt-2">
+                <UploadProgressBar progress={uploadProgress} />
+              </div>
+            ) : null}
             {uploadedFiles.length > 0 ? (
               <ul className="mt-2 space-y-1">
                 {uploadedFiles.map((f) => (

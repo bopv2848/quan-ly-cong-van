@@ -1,8 +1,44 @@
-const DEFAULT_GEMINI_MODELS = [
+import {
+  isGemini38FlashModelId,
+  isGemini4ModelId,
+} from "@/constants/aiModels";
+
+export type GeminiThinkingLevel = "low" | "medium" | "high" | "xhigh";
+
+export type GeminiFallbackReason = "TIMEOUT" | "RATE_LIMIT" | "UNAVAILABLE";
+
+export interface GeminiJsonCallResult {
+  data: unknown;
+  model: string;
+  fallbackFrom?: {
+    model: string;
+    reason: GeminiFallbackReason;
+  };
+}
+
+interface GeminiResponsePart {
+  text?: string;
+  thought?: boolean;
+}
+
+interface GeminiApiResponsePayload {
+  candidates?: Array<{
+    content?: {
+      parts?: GeminiResponsePart[];
+    };
+  }>;
+}
+
+export const DEFAULT_GEMINI_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-flash-latest",
-];
+] as const;
+
+const FALLBACK_HTTP_STATUSES = new Set([404, 429, 503]);
+const MIN_FALLBACK_REMAINING_MS = 8_000;
+const FALLBACK_INTERMEDIATE_TIMEOUT_MS = 15_000;
+const FALLBACK_FINAL_TIMEOUT_MS = 20_000;
 
 export class GeminiApiError extends Error {
   status?: number;
@@ -22,12 +58,90 @@ export function stripJsonCodeFence(rawText: string): string {
   return fencedMatch ? fencedMatch[1].trim() : trimmed;
 }
 
-function getCandidateModels(): string[] {
-  const customModel = process.env.GEMINI_MODEL?.trim();
-  const ordered = customModel
-    ? [customModel, ...DEFAULT_GEMINI_MODELS]
-    : DEFAULT_GEMINI_MODELS;
-  return Array.from(new Set(ordered));
+export function isGemini4Model(model: string): boolean {
+  return isGemini4ModelId(model);
+}
+
+export function isGemini38FlashModel(model: string): boolean {
+  return isGemini38FlashModelId(model);
+}
+
+export function buildGeminiGenerationConfig(
+  model: string,
+  thinkingLevel: GeminiThinkingLevel = "medium",
+  responseSchema?: Record<string, unknown>
+): Record<string, unknown> {
+  const baseConfig: Record<string, unknown> = isGemini4Model(model)
+    ? {
+        responseMimeType: "application/json",
+        thinkingConfig: {
+          thinkingLevel,
+        },
+      }
+    : isGemini38FlashModel(model)
+      ? {
+          responseMimeType: "application/json",
+          thinkingConfig: {
+            thinkingLevel: thinkingLevel === "xhigh" ? "high" : thinkingLevel,
+          },
+        }
+      : {
+          responseMimeType: "application/json",
+          temperature: 0.1,
+        };
+
+  if (responseSchema) {
+    baseConfig.responseSchema = responseSchema;
+  }
+
+  return baseConfig;
+}
+
+export function extractGeminiResponseText(
+  payload: GeminiApiResponsePayload
+): string | null {
+  const parts = payload.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) {
+    return null;
+  }
+
+  const outputTexts = parts
+    .filter(
+      (part) =>
+        !part.thought &&
+        typeof part.text === "string" &&
+        part.text.trim().length > 0
+    )
+    .map((part) => part.text as string);
+
+  if (outputTexts.length === 0) {
+    return null;
+  }
+
+  return outputTexts.join("\n").trim();
+}
+
+export function getCandidateModels(customModel?: string): string[] {
+  const resolvedCustom = (customModel ?? process.env.GEMINI_MODEL)?.trim();
+  if (!resolvedCustom) {
+    return [...DEFAULT_GEMINI_MODELS];
+  }
+  const existingIdx = DEFAULT_GEMINI_MODELS.indexOf(
+    resolvedCustom as (typeof DEFAULT_GEMINI_MODELS)[number]
+  );
+  if (existingIdx >= 0) {
+    return DEFAULT_GEMINI_MODELS.slice(existingIdx);
+  }
+  return Array.from(new Set([resolvedCustom, ...DEFAULT_GEMINI_MODELS]));
+}
+
+function classifyFallbackReason(err: GeminiApiError): GeminiFallbackReason | null {
+  if (err.isTimeout) return "TIMEOUT";
+  if (err.status === 429) return "RATE_LIMIT";
+  if (err.status !== undefined && FALLBACK_HTTP_STATUSES.has(err.status)) {
+    return "UNAVAILABLE";
+  }
+  return null;
 }
 
 async function callSingleGeminiModel(params: {
@@ -36,7 +150,9 @@ async function callSingleGeminiModel(params: {
   systemPrompt: string;
   parts: Array<Record<string, unknown>>;
   timeoutMs: number;
-}): Promise<unknown> {
+  thinkingLevel?: GeminiThinkingLevel;
+  responseSchema?: Record<string, unknown>;
+}): Promise<{ data: unknown; model: string }> {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     params.model
   )}:generateContent`;
@@ -52,10 +168,11 @@ async function callSingleGeminiModel(params: {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: params.systemPrompt }] },
         contents: [{ role: "user", parts: params.parts }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1,
-        },
+        generationConfig: buildGeminiGenerationConfig(
+          params.model,
+          params.thinkingLevel,
+          params.responseSchema
+        ),
       }),
       signal: AbortSignal.timeout(params.timeoutMs),
     });
@@ -81,19 +198,18 @@ async function callSingleGeminiModel(params: {
     );
   }
 
-  const json = (await response.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
-  };
-  const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+  const json = (await response.json()) as GeminiApiResponsePayload;
+  const rawText = extractGeminiResponseText(json);
   if (!rawText) {
     throw new GeminiApiError(
       `Gemini (${params.model}) không trả về nội dung JSON hợp lệ.`
     );
   }
 
-  return JSON.parse(stripJsonCodeFence(rawText));
+  return {
+    data: JSON.parse(stripJsonCodeFence(rawText)),
+    model: params.model,
+  };
 }
 
 export async function callGeminiJson(params: {
@@ -101,23 +217,71 @@ export async function callGeminiJson(params: {
   systemPrompt: string;
   parts: Array<Record<string, unknown>>;
   timeoutMs: number;
-}): Promise<unknown> {
-  const models = getCandidateModels();
-  let lastError: unknown;
+  totalBudgetMs?: number;
+  thinkingLevel?: GeminiThinkingLevel;
+  responseSchema?: Record<string, unknown>;
+  customModel?: string;
+}): Promise<GeminiJsonCallResult> {
+  const models = getCandidateModels(params.customModel);
+  const totalBudgetMs =
+    params.totalBudgetMs ?? Math.max(params.timeoutMs + 25_000, params.timeoutMs);
+  const deadlineAt = Date.now() + totalBudgetMs;
 
-  for (const model of models) {
+  let lastError: unknown;
+  let firstFallback:
+    | { model: string; reason: GeminiFallbackReason }
+    | undefined;
+
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
+    const remainingMs = deadlineAt - Date.now();
+    if (i > 0 && remainingMs < MIN_FALLBACK_REMAINING_MS) {
+      break;
+    }
+
+    const isLastModel = i === models.length - 1;
+    const attemptTimeoutMs =
+      i === 0
+        ? Math.min(params.timeoutMs, Math.max(remainingMs, 1_000))
+        : Math.min(
+            isLastModel
+              ? FALLBACK_FINAL_TIMEOUT_MS
+              : FALLBACK_INTERMEDIATE_TIMEOUT_MS,
+            remainingMs
+          );
+    const attemptThinkingLevel: GeminiThinkingLevel | undefined =
+      i > 0 && isGemini38FlashModel(model) ? "low" : params.thinkingLevel;
+
     try {
-      return await callSingleGeminiModel({
-        ...params,
+      const result = await callSingleGeminiModel({
         model,
+        apiKey: params.apiKey,
+        systemPrompt: params.systemPrompt,
+        parts: params.parts,
+        timeoutMs: attemptTimeoutMs,
+        thinkingLevel: attemptThinkingLevel,
+        responseSchema: params.responseSchema,
       });
+      return firstFallback
+        ? { ...result, fallbackFrom: firstFallback }
+        : result;
     } catch (err) {
       lastError = err;
-      const shouldFallback =
-        err instanceof GeminiApiError &&
-        (err.status === 404 || err.status === 503);
-      if (!shouldFallback) {
+      if (!(err instanceof GeminiApiError)) {
         throw err;
+      }
+
+      const fallbackReason = classifyFallbackReason(err);
+      const hasNextModel = i + 1 < models.length;
+      const canRetryWithinBudget =
+        !err.isTimeout || deadlineAt - Date.now() >= MIN_FALLBACK_REMAINING_MS;
+
+      if (!fallbackReason || !hasNextModel || !canRetryWithinBudget) {
+        throw err;
+      }
+
+      if (!firstFallback) {
+        firstFallback = { model, reason: fallbackReason };
       }
       console.warn(`[Gemini model fallback] ${err.message}`);
     }

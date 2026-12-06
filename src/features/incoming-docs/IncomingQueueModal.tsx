@@ -14,6 +14,7 @@ import {
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 import { DateInputVN } from "@/components/common/DateInputVN";
+import { UploadProgressBar } from "@/components/common/UploadProgressBar";
 import {
   CONFIDENTIALITY_LABELS,
   CONFIDENTIALITY_LEVELS,
@@ -26,6 +27,10 @@ import {
   type ReceiveChannel,
   type UrgencyLevel,
 } from "@/constants/statuses";
+import {
+  uploadDocumentFileClient,
+  type UploadProgressInfo,
+} from "@/services/files/clientUploadService";
 import type { DocumentFile } from "@/types/domain.types";
 
 interface DuplicateSuspectedInfo {
@@ -67,6 +72,8 @@ export function IncomingQueueModal({
   const [primaryFile, setPrimaryFile] = useState<DocumentFile | null>(null);
   const [appendixFiles, setAppendixFiles] = useState<DocumentFile[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadProgressInfo | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [aiBlockedWarning, setAiBlockedWarning] = useState(false);
 
@@ -77,23 +84,19 @@ export function IncomingQueueModal({
   if (!open) return null;
 
   async function uploadSingleFile(file: File): Promise<DocumentFile | null> {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("confidentiality_level", confidentialityLevel);
-
-    const res = await fetch("/api/files/upload", {
-      method: "POST",
-      body: fd,
+    const result = await uploadDocumentFileClient({
+      file,
+      confidentialityLevel,
+      onProgress: setUploadProgress,
     });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      toast.error(json.error ?? `Không tải lên được tệp ${file.name}.`);
+    if (!result.ok) {
+      toast.error(result.error);
       return null;
     }
-    if (json.data.scan?.isAiBlocked) {
+    if (result.scan?.isAiBlocked) {
       setAiBlockedWarning(true);
     }
-    return json.data.file as DocumentFile;
+    return result.file;
   }
 
   async function handleFilesChange(
@@ -137,6 +140,7 @@ export function IncomingQueueModal({
       toast.error("Lỗi kết nối khi tải tệp lên kho riêng tư.");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       e.target.value = "";
     }
   }
@@ -447,12 +451,16 @@ export function IncomingQueueModal({
           <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
             <div>
               <p className="mb-1.5 text-xs font-semibold text-slate-700">
-                Tệp văn bản chính (PDF / DOCX / PNG / JPG)
+                Tệp văn bản chính (PDF / DOCX / PNG / JPG • tối đa 50MB)
               </p>
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-brand-navy/40 bg-white px-3 py-2.5 text-xs font-medium text-brand-navy hover:bg-brand-navy/5">
                 <UploadCloud className="h-4 w-4" />
                 <span>
-                  {uploading ? "Đang tải lên..." : "Chọn tệp chính (hoặc nhiều tệp)"}
+                  {uploading
+                    ? uploadProgress
+                      ? `Đang tải lên (${uploadProgress.percent}%)...`
+                      : "Đang tải lên..."
+                    : "Chọn tệp chính (hoặc nhiều tệp)"}
                 </span>
                 <input
                   type="file"
@@ -520,6 +528,8 @@ export function IncomingQueueModal({
               ) : null}
             </div>
           </div>
+
+          <UploadProgressBar progress={uploadProgress} />
 
           <label className="flex items-center gap-2 text-xs text-slate-700">
             <input

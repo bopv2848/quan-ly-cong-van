@@ -7,6 +7,28 @@ import { createSupabaseServerClient } from "@/services/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+let cachedSchoolName: { value: string; expiresAt: number } | null = null;
+const SCHOOL_NAME_CACHE_TTL_MS = 30_000;
+
+async function getSchoolNameCached(): Promise<string> {
+  if (cachedSchoolName && cachedSchoolName.expiresAt > Date.now()) {
+    return cachedSchoolName.value;
+  }
+  const supabase = await createSupabaseServerClient();
+  const { data: settings } = await supabase
+    .from("school_settings")
+    .select("school_name")
+    .limit(1)
+    .maybeSingle();
+
+  const value = settings?.school_name ?? "Trường THCS Tân Hải";
+  cachedSchoolName = {
+    value,
+    expiresAt: Date.now() + SCHOOL_NAME_CACHE_TTL_MS,
+  };
+  return value;
+}
+
 export default async function DashboardLayout({
   children,
 }: {
@@ -16,7 +38,11 @@ export default async function DashboardLayout({
     redirect("/dang-nhap");
   }
 
-  const userContext = await getCurrentUserContext();
+  const [userContext, schoolName] = await Promise.all([
+    getCurrentUserContext(),
+    getSchoolNameCached(),
+  ]);
+
   if (!userContext) {
     redirect("/dang-nhap");
   }
@@ -24,15 +50,6 @@ export default async function DashboardLayout({
   if (userContext.mustChangePassword) {
     redirect("/doi-mat-khau?mode=first-login");
   }
-
-  const supabase = await createSupabaseServerClient();
-  const { data: settings } = await supabase
-    .from("school_settings")
-    .select("school_name")
-    .limit(1)
-    .maybeSingle();
-
-  const schoolName = settings?.school_name ?? "Trường THCS Tân Hải";
 
   return (
     <DashboardShell userContext={userContext} schoolName={schoolName}>

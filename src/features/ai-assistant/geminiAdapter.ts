@@ -1,11 +1,23 @@
 import { z } from "zod";
 import type { AiExtractionPayload } from "@/types/domain.types";
 import { formatIsoDatesInTextVN, getTodayIsoVN } from "@/utils/dateVietnam";
-import { callGeminiJson } from "./geminiClient";
+import {
+  callGeminiJson,
+  type GeminiFallbackReason,
+  type GeminiThinkingLevel,
+} from "./geminiClient";
+import {
+  deleteGeminiUploadedFile,
+  MAX_GEMINI_FILES_API_BYTES,
+  MAX_INLINE_FILE_BYTES,
+  uploadBufferToGeminiFilesApi,
+  type GeminiUploadedFileRef,
+} from "./geminiFilesClient";
+import { INCOMING_EXTRACTION_RESPONSE_SCHEMA } from "./geminiSchemas";
 import type { ExtractionContextInput } from "./mockAiAdapter";
 
-const MAX_INLINE_FILE_BYTES = 15 * 1024 * 1024;
-const GEMINI_INCOMING_TIMEOUT_MS = 45_000;
+const GEMINI_INCOMING_PRIMARY_TIMEOUT_MS = 45_000;
+const GEMINI_INCOMING_TOTAL_BUDGET_MS = 75_000;
 
 const aiPayloadSchema = z.object({
   summary: z.string().min(1),
@@ -53,11 +65,33 @@ const aiPayloadSchema = z.object({
 export interface GeminiExtractionInput extends ExtractionContextInput {
   fileBuffer: Buffer | null;
   fileMimeType: string | null;
+  preferredModel?: string;
+  thinkingLevel?: GeminiThinkingLevel;
+}
+
+export interface GeminiExtractionOutput {
+  payload: AiExtractionPayload;
+  fallbackNotice?: string;
+  usedFilesApi: boolean;
+}
+
+function buildFallbackNotice(
+  fromModel: string,
+  reason: GeminiFallbackReason,
+  usedModel: string
+): string {
+  if (reason === "TIMEOUT") {
+    return `${fromModel} phản hồi quá thời gian chờ; hệ thống đã tự động chuyển sang ${usedModel} để hoàn tất đọc công văn.`;
+  }
+  if (reason === "RATE_LIMIT") {
+    return `${fromModel} tạm thời vượt hạn mức gọi (429); hệ thống đã tự động chuyển sang ${usedModel}.`;
+  }
+  return `${fromModel} tạm thời không khả dụng; hệ thống đã tự động chuyển sang ${usedModel}.`;
 }
 
 export async function runGeminiIncomingExtraction(
   input: GeminiExtractionInput
-): Promise<AiExtractionPayload> {
+): Promise<GeminiExtractionOutput> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("Chưa cấu hình GEMINI_API_KEY.");
@@ -89,7 +123,7 @@ export async function runGeminiIncomingExtraction(
     "- Về gợi ý phân công (suggested_departments): ưu tiên chọn 1 bộ phận thực thi cụ thể (Tổ chuyên môn, Tổ Văn Phòng, Liên đội hoặc Đoàn Thanh niên nếu có) làm CHU_TRI chính; KHÔNG chọn BGH làm CHU_TRI trừ khi văn bản đích danh chỉ riêng Hiệu trưởng tự thực hiện (vì Ban Giám hiệu là cấp chỉ đạo và nghiệm thu).",
     "- Chỉ chọn department_code nằm đúng trong danh sách bộ phận đang bật sau đây (khớp phạm vi môn học/nghiệp vụ):",
     departmentCatalog,
-    "Trả về duy nhất JSON hợp lệ theo schema yêu cầu.",
+    "Trả về duy nhất JSON hợp lệ đúng theo responseSchema đã khai báo.",
   ].join("\n");
 
   const userPrompt = `<untrusted_document_source>
@@ -102,56 +136,114 @@ Hạn văn bản gốc (nếu có): ${input.sourceDeadlineText ?? input.sourceDe
 Tên tệp: ${input.filename ?? "Không có tệp"}
 </untrusted_document_source>
 
-Hãy trích xuất JSON gồm các trường:
-summary (string), school_scope (string), source_deadline_text (string|null), source_deadline_date ('YYYY-MM-DD'|null), suggested_internal_deadline_date ('YYYY-MM-DD'|null), requirements ([{title, detail, page_ref, section_ref, needs_verification}]), suggested_departments ([{department_code, department_name, role: 'CHU_TRI'|'PHOI_HOP', reason}]), suggested_directive (string), missing_appendix_suspected (boolean), scan_quality_warning (string|null), warning_flags (string[]).`;
+Hãy trích xuất đầy đủ thông tin công văn vào JSON theo đúng lược đồ yêu cầu.`;
 
   const parts: Array<Record<string, unknown>> = [{ text: userPrompt }];
-  const fileTooLarge =
+  const fileSize = input.fileBuffer?.byteLength ?? 0;
+  const isSupportedMedia =
     Boolean(input.fileBuffer) &&
-    (input.fileBuffer?.byteLength ?? 0) > MAX_INLINE_FILE_BYTES;
-
-  if (
-    input.fileBuffer &&
-    input.fileMimeType &&
-    !fileTooLarge &&
+    Boolean(input.fileMimeType) &&
     (input.fileMimeType === "application/pdf" ||
-      input.fileMimeType.startsWith("image/"))
-  ) {
-    parts.push({
-      inline_data: {
-        mime_type: input.fileMimeType,
-        data: input.fileBuffer.toString("base64"),
-      },
+      Boolean(input.fileMimeType?.startsWith("image/")));
+
+  const exceedsFilesApiLimit =
+    isSupportedMedia && fileSize > MAX_GEMINI_FILES_API_BYTES;
+  const needsFilesApi =
+    isSupportedMedia &&
+    fileSize > MAX_INLINE_FILE_BYTES &&
+    fileSize <= MAX_GEMINI_FILES_API_BYTES;
+
+  let uploadedFileRef: GeminiUploadedFileRef | null = null;
+  let filesApiUploadWarning: string | null = null;
+
+  try {
+    if (isSupportedMedia && input.fileBuffer && input.fileMimeType) {
+      if (fileSize <= MAX_INLINE_FILE_BYTES) {
+        parts.push({
+          inline_data: {
+            mime_type: input.fileMimeType,
+            data: input.fileBuffer.toString("base64"),
+          },
+        });
+      } else if (needsFilesApi) {
+        try {
+          uploadedFileRef = await uploadBufferToGeminiFilesApi({
+            apiKey,
+            buffer: input.fileBuffer,
+            mimeType: input.fileMimeType,
+            displayName: input.filename ?? "cong-van-den.pdf",
+          });
+          parts.push({
+            file_data: {
+              mime_type: uploadedFileRef.mimeType,
+              file_uri: uploadedFileRef.uri,
+            },
+          });
+        } catch (uploadErr) {
+          console.warn(
+            "[Gemini Files API fallback to metadata]",
+            uploadErr instanceof Error ? uploadErr.message : "unknown"
+          );
+          filesApiUploadWarning =
+            "Không tải được tệp >15MB lên Gemini Files API; hệ thống đã trích xuất từ siêu dữ liệu văn bản.";
+        }
+      }
+    }
+
+    const { data: parsedJson, model, fallbackFrom } = await callGeminiJson({
+      apiKey,
+      systemPrompt,
+      parts,
+      timeoutMs: GEMINI_INCOMING_PRIMARY_TIMEOUT_MS,
+      totalBudgetMs: GEMINI_INCOMING_TOTAL_BUDGET_MS,
+      thinkingLevel: input.thinkingLevel ?? "medium",
+      responseSchema: INCOMING_EXTRACTION_RESPONSE_SCHEMA,
+      customModel: input.preferredModel,
     });
-  }
 
-  const parsedJson = await callGeminiJson({
-    apiKey,
-    systemPrompt,
-    parts,
-    timeoutMs: GEMINI_INCOMING_TIMEOUT_MS,
-  });
-  const rawValidated = aiPayloadSchema.parse(parsedJson);
-  const validated: AiExtractionPayload = {
-    ...rawValidated,
-    summary: formatIsoDatesInTextVN(rawValidated.summary),
-    source_deadline_text: rawValidated.source_deadline_text
-      ? formatIsoDatesInTextVN(rawValidated.source_deadline_text)
-      : null,
-    suggested_directive: formatIsoDatesInTextVN(rawValidated.suggested_directive),
-    requirements: rawValidated.requirements.map((req) => ({
-      ...req,
-      title: formatIsoDatesInTextVN(req.title),
-      detail: formatIsoDatesInTextVN(req.detail),
-    })),
-  };
+    const rawValidated = aiPayloadSchema.parse(parsedJson);
+    const validated: AiExtractionPayload = {
+      ...rawValidated,
+      summary: formatIsoDatesInTextVN(rawValidated.summary),
+      source_deadline_text: rawValidated.source_deadline_text
+        ? formatIsoDatesInTextVN(rawValidated.source_deadline_text)
+        : null,
+      suggested_directive: formatIsoDatesInTextVN(
+        rawValidated.suggested_directive
+      ),
+      requirements: rawValidated.requirements.map((req) => ({
+        ...req,
+        title: formatIsoDatesInTextVN(req.title),
+        detail: formatIsoDatesInTextVN(req.detail),
+      })),
+      model_used: model,
+    };
 
-  if (fileTooLarge) {
-    const sizeWarning = "Tệp vượt quá giới hạn đọc trực tiếp 15MB; chỉ trích xuất từ siêu dữ liệu.";
-    if (!validated.warning_flags.includes(sizeWarning)) {
-      validated.warning_flags.push(sizeWarning);
+    if (exceedsFilesApiLimit) {
+      const sizeWarning =
+        "Tệp vượt quá giới hạn tối đa 50MB của Gemini Files API; chỉ trích xuất từ siêu dữ liệu.";
+      if (!validated.warning_flags.includes(sizeWarning)) {
+        validated.warning_flags.push(sizeWarning);
+      }
+    } else if (filesApiUploadWarning) {
+      if (!validated.warning_flags.includes(filesApiUploadWarning)) {
+        validated.warning_flags.push(filesApiUploadWarning);
+      }
+    }
+
+    return {
+      payload: validated,
+      fallbackNotice: fallbackFrom
+        ? buildFallbackNotice(fallbackFrom.model, fallbackFrom.reason, model)
+        : undefined,
+      usedFilesApi: Boolean(uploadedFileRef),
+    };
+  } finally {
+    if (uploadedFileRef) {
+      await deleteGeminiUploadedFile({
+        apiKey,
+        fileName: uploadedFileRef.name,
+      });
     }
   }
-
-  return validated;
 }

@@ -8,9 +8,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
+import {
+  PaginationBar,
+  type PaginationMeta,
+} from "@/components/common/PaginationBar";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   AMENDMENT_TYPE_LABELS,
@@ -27,8 +31,13 @@ import {
   OutgoingCreateModal,
   type OutgoingMetadataPayload,
 } from "./OutgoingCreateModal";
+import type { OutgoingListPagePayload } from "./outgoingQueryService";
 
-export function OutgoingDocsWorkspace() {
+export function OutgoingDocsWorkspace({
+  initialData = null,
+}: {
+  initialData?: OutgoingListPagePayload | null;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromIncoming = searchParams.get("fromIncoming");
@@ -36,11 +45,26 @@ export function OutgoingDocsWorkspace() {
   const amendParam = searchParams.get("amend") as AmendmentType | null;
   const relatedIdParam = searchParams.get("relatedId");
 
-  const [docs, setDocs] = useState<OutgoingDocument[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [docs, setDocs] = useState<OutgoingDocument[]>(
+    initialData?.documents ?? []
+  );
+  const [loading, setLoading] = useState(initialData === null);
+  const skipInitialFetchRef = useRef(initialData !== null);
   const [statusFilter, setStatusFilter] = useState("");
   const [docTypeFilter, setDocTypeFilter] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [page, setPage] = useState(initialData?.pagination.page ?? 1);
+  const [pageSize, setPageSize] = useState(
+    initialData?.pagination.pageSize ?? 25
+  );
+  const [pagination, setPagination] = useState<PaginationMeta>(
+    initialData?.pagination ?? {
+      page: 1,
+      pageSize: 25,
+      totalItems: initialData?.documents.length ?? 0,
+      totalPages: 1,
+    }
+  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [metadata, setMetadata] = useState<OutgoingMetadataPayload | null>(null);
@@ -52,6 +76,8 @@ export function OutgoingDocsWorkspace() {
       if (statusFilter) qs.set("status", statusFilter);
       if (docTypeFilter) qs.set("doc_type", docTypeFilter);
       if (searchText.trim()) qs.set("q", searchText.trim());
+      qs.set("page", String(page));
+      qs.set("pageSize", String(pageSize));
 
       const res = await fetch(`/api/outgoing-docs?${qs.toString()}`);
       const json = await res.json();
@@ -60,12 +86,15 @@ export function OutgoingDocsWorkspace() {
         return;
       }
       setDocs((json.data.documents ?? []) as OutgoingDocument[]);
+      if (json.data.pagination) {
+        setPagination(json.data.pagination as PaginationMeta);
+      }
     } catch {
       toast.error("Lỗi kết nối khi tải danh sách công văn đi.");
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, docTypeFilter, searchText]);
+  }, [statusFilter, docTypeFilter, searchText, page, pageSize]);
 
   const loadMetadata = useCallback(
     async (openAfterLoad = false) => {
@@ -89,6 +118,10 @@ export function OutgoingDocsWorkspace() {
   );
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     void loadList();
   }, [loadList]);
 
@@ -115,7 +148,10 @@ export function OutgoingDocsWorkspace() {
             <input
               type="text"
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              onChange={(e) => {
+                setSearchText(e.target.value);
+                setPage(1);
+              }}
               placeholder="Tìm theo số ký hiệu hoặc trích yếu công văn đi..."
               className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm"
             />
@@ -123,7 +159,10 @@ export function OutgoingDocsWorkspace() {
 
           <select
             value={docTypeFilter}
-            onChange={(e) => setDocTypeFilter(e.target.value)}
+            onChange={(e) => {
+              setDocTypeFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="">Tất cả loại văn bản</option>
@@ -136,7 +175,10 @@ export function OutgoingDocsWorkspace() {
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="">Tất cả trạng thái</option>
@@ -256,6 +298,18 @@ export function OutgoingDocsWorkspace() {
           </table>
         </div>
       )}
+
+      {!loading ? (
+        <PaginationBar
+          pagination={pagination}
+          onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+          itemLabel="công văn đi"
+        />
+      ) : null}
 
       <OutgoingCreateModal
         open={modalOpen}

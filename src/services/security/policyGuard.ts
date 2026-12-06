@@ -1,3 +1,4 @@
+import { cache } from "react";
 import {
   ADMIN_ROLES,
   ROLE_CODES,
@@ -17,7 +18,7 @@ import type {
   UserRoleAssignment,
 } from "@/types/domain.types";
 
-export async function getCurrentUserContext(): Promise<CurrentUserContext | null> {
+async function loadCurrentUserContext(): Promise<CurrentUserContext | null> {
   if (!isSupabaseConfigured()) return null;
 
   const supabase = await createSupabaseServerClient();
@@ -28,21 +29,34 @@ export async function getCurrentUserContext(): Promise<CurrentUserContext | null
 
   if (authError || !authUser) return null;
 
-  const { data: profile, error: profileError } = await supabase
-    .from("users")
-    .select("*")
-    .eq("id", authUser.id)
-    .maybeSingle();
+  const nowIso = new Date().toISOString();
+  const [profileRes, rolesRes, delegationsRes] = await Promise.all([
+    supabase
+      .from("users")
+      .select("*")
+      .eq("id", authUser.id)
+      .maybeSingle(),
+    supabase
+      .from("user_role_assignments")
+      .select(
+        "id, user_id, role_code, department_id, assigned_domain, can_view_business_docs, is_active, department:departments(id, code, name, type)"
+      )
+      .eq("user_id", authUser.id)
+      .eq("is_active", true),
+    supabase
+      .from("delegations")
+      .select("*")
+      .eq("grantee_id", authUser.id)
+      .eq("is_revoked", false)
+      .lte("valid_from", nowIso)
+      .gte("valid_until", nowIso),
+  ]);
 
+  const { data: profile, error: profileError } = profileRes;
   if (profileError || !profile || !profile.is_active) return null;
 
-  const { data: rawRoles } = await supabase
-    .from("user_role_assignments")
-    .select(
-      "id, user_id, role_code, department_id, assigned_domain, can_view_business_docs, is_active, department:departments(id, code, name, type)"
-    )
-    .eq("user_id", authUser.id)
-    .eq("is_active", true);
+  const rawRoles = rolesRes.data;
+  const rawDelegations = delegationsRes.data;
 
   const roles: UserRoleAssignment[] = (rawRoles ?? []).map((row) => ({
     id: row.id,
@@ -56,15 +70,6 @@ export async function getCurrentUserContext(): Promise<CurrentUserContext | null
       ? row.department[0] ?? null
       : row.department ?? null,
   }));
-
-  const nowIso = new Date().toISOString();
-  const { data: rawDelegations } = await supabase
-    .from("delegations")
-    .select("*")
-    .eq("grantee_id", authUser.id)
-    .eq("is_revoked", false)
-    .lte("valid_from", nowIso)
-    .gte("valid_until", nowIso);
 
   const roleCodes = Array.from(new Set(roles.map((r) => r.role_code)));
   const departmentIds = Array.from(
@@ -100,6 +105,8 @@ export async function getCurrentUserContext(): Promise<CurrentUserContext | null
     mustChangePassword,
   };
 }
+
+export const getCurrentUserContext = cache(loadCurrentUserContext);
 
 export function hasAnyRole(
   ctx: CurrentUserContext,

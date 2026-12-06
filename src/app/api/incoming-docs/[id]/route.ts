@@ -78,13 +78,20 @@ export async function GET(
     return apiError("Mã hồ sơ công văn đến không hợp lệ.", 400);
   }
   const admin = createSupabaseAdminClient();
+  const schoolWide = canAccessSchoolWideDocs(auth.ctx);
 
-  const { data: doc, error: docErr } = await admin
-    .from("incoming_documents")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  const [docRes, rawTasksRes] = await Promise.all([
+    admin.from("incoming_documents").select("*").eq("id", id).maybeSingle(),
+    admin
+      .from("tasks")
+      .select(
+        "*, lead_department:departments!tasks_lead_department_id_fkey(id, code, name, type), verifier:users!tasks_verifier_user_id_fkey(id, full_name, position_title), directive:approval_directives(id, directive_content, dispatched_at, approved_at)"
+      )
+      .eq("incoming_document_id", id)
+      .order("created_at", { ascending: true }),
+  ]);
 
+  const { data: doc, error: docErr } = docRes;
   if (docErr) {
     return apiError(`Lỗi truy vấn hồ sơ: ${docErr.message}`, 500);
   }
@@ -92,17 +99,7 @@ export async function GET(
     return apiError("Không tìm thấy hồ sơ công văn đến.", 404);
   }
 
-  const schoolWide = canAccessSchoolWideDocs(auth.ctx);
-
-  const { data: rawTasks } = await admin
-    .from("tasks")
-    .select(
-      "*, lead_department:departments!tasks_lead_department_id_fkey(id, code, name, type), verifier:users!tasks_verifier_user_id_fkey(id, full_name, position_title), directive:approval_directives(id, directive_content, dispatched_at, approved_at)"
-    )
-    .eq("incoming_document_id", id)
-    .order("created_at", { ascending: true });
-
-  const allTasks = rawTasks ?? [];
+  const allTasks = rawTasksRes.data ?? [];
   const matchingTasks = allTasks.filter((t) => {
     const dir = Array.isArray(t.directive) ? t.directive[0] : t.directive;
     if (!dir?.dispatched_at) return false;
@@ -135,26 +132,43 @@ export async function GET(
     ...(doc.appendix_file_ids ?? []),
   ];
 
-  const { data: files } =
-    fileIds.length > 0
-      ? await admin.from("document_files").select("*").in("id", fileIds)
-      : { data: [] };
-
-  const { data: extractions } = schoolWide
-    ? await admin
-        .from("document_extractions")
-        .select("*")
+  const [filesRes, extractionsRes, directivesRes, settingsRes] =
+    await Promise.all([
+      fileIds.length > 0
+        ? admin.from("document_files").select("*").in("id", fileIds)
+        : Promise.resolve({ data: [] }),
+      schoolWide
+        ? admin
+            .from("document_extractions")
+            .select("*")
+            .eq("incoming_document_id", id)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
+      admin
+        .from("approval_directives")
+        .select(
+          "*, submitter:users!approval_directives_submitted_by_fkey(id, full_name, position_title), approver:users!approval_directives_approved_by_fkey(id, full_name, position_title)"
+        )
         .eq("incoming_document_id", id)
-        .order("created_at", { ascending: false })
-    : { data: [] };
+        .order("created_at", { ascending: false }),
+      admin.from("school_settings").select("*").limit(1).maybeSingle(),
+    ]);
 
-  const { data: directives } = await admin
-    .from("approval_directives")
-    .select(
-      "*, submitter:users!approval_directives_submitted_by_fkey(id, full_name, position_title), approver:users!approval_directives_approved_by_fkey(id, full_name, position_title)"
-    )
-    .eq("incoming_document_id", id)
-    .order("created_at", { ascending: false });
+  const files = filesRes.data;
+  const extractions = extractionsRes.data;
+  const directives = directivesRes.data;
+  const schoolSettings = settingsRes.data;
+
+  const resolvedAiModel =
+    (typeof schoolSettings?.ai_gemini_model === "string" &&
+      schoolSettings.ai_gemini_model.trim()) ||
+    process.env.GEMINI_MODEL?.trim() ||
+    "gemini-4-hydrogen";
+  const resolvedThinkingLevel =
+    typeof schoolSettings?.ai_thinking_level === "string" &&
+    ["low", "medium", "high"].includes(schoolSettings.ai_thinking_level)
+      ? (schoolSettings.ai_thinking_level as "low" | "medium" | "high")
+      : "medium";
 
   return apiOk({
     document: doc,
@@ -164,6 +178,11 @@ export async function GET(
       ? directives ?? []
       : (directives ?? []).filter((d) => Boolean(d.dispatched_at)),
     tasks: schoolWide ? allTasks : matchingTasks,
+    aiConfig: {
+      model: resolvedAiModel,
+      thinkingLevel: resolvedThinkingLevel,
+      allowAi: Boolean(schoolSettings?.allow_ai_for_internal_docs),
+    },
   });
 }
 

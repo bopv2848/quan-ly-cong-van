@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type {
   Delegation,
@@ -9,6 +9,7 @@ import type {
   SchoolSettings,
 } from "@/types/domain.types";
 import { cn } from "@/utils/cn";
+import type { AdminInitialData } from "./adminQueryService";
 import { BackupPanel } from "./BackupPanel";
 import { DelegationsPanel } from "./DelegationsPanel";
 import { DepartmentsPanel } from "./DepartmentsPanel";
@@ -25,14 +26,29 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: "backup", label: "Sao lưu & Kiểm tra phục hồi" },
 ];
 
-export function AdminWorkspace() {
+export function AdminWorkspace({
+  initialData = null,
+}: {
+  initialData?: AdminInitialData | null;
+}) {
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
-  const [loading, setLoading] = useState(true);
-  const [settings, setSettings] = useState<SchoolSettings | null>(null);
-  const [counters, setCounters] = useState<DocumentCounter[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [users, setUsers] = useState<UserWithRoles[]>([]);
-  const [delegations, setDelegations] = useState<Delegation[]>([]);
+  const [loading, setLoading] = useState(!initialData);
+  const skipInitialFetchRef = useRef(Boolean(initialData));
+  const [settings, setSettings] = useState<SchoolSettings | null>(
+    initialData?.settings ?? null
+  );
+  const [counters, setCounters] = useState<DocumentCounter[]>(
+    initialData?.counters ?? []
+  );
+  const [departments, setDepartments] = useState<Department[]>(
+    initialData?.departments ?? []
+  );
+  const [users, setUsers] = useState<UserWithRoles[]>(
+    initialData?.users ?? []
+  );
+  const [delegations, setDelegations] = useState<Delegation[]>(
+    initialData?.delegations ?? []
+  );
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -66,6 +82,10 @@ export function AdminWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     void loadAll();
   }, [loadAll]);
 

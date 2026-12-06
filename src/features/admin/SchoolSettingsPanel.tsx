@@ -2,6 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import {
+  GEMINI_MODEL_OPTIONS,
+  GEMINI_THINKING_LEVEL_OPTIONS,
+  supportsThinkingLevelModel,
+  type AdminThinkingLevel,
+  type AllowedGeminiModel,
+} from "@/constants/aiModels";
 import { NUMBERING_MODE_LABELS, NUMBERING_MODES, type NumberingMode } from "@/constants/statuses";
 import type { DocumentCounter, SchoolSettings } from "@/types/domain.types";
 import { formatDocSequence } from "@/utils/dateVietnam";
@@ -51,6 +58,13 @@ export function SchoolSettingsPanel({
   const [allowAiInternal, setAllowAiInternal] = useState(
     initialSettings?.allow_ai_for_internal_docs ?? false
   );
+  const [aiGeminiModel, setAiGeminiModel] = useState<AllowedGeminiModel>(
+    (initialSettings?.ai_gemini_model as AllowedGeminiModel | undefined) ??
+      "gemini-4-hydrogen"
+  );
+  const [aiThinkingLevel, setAiThinkingLevel] = useState<AdminThinkingLevel>(
+    initialSettings?.ai_thinking_level ?? "medium"
+  );
   const [savingSettings, setSavingSettings] = useState(false);
 
   const [counterDrafts, setCounterDrafts] = useState<
@@ -95,6 +109,8 @@ export function SchoolSettingsPanel({
           working_days: workingDays,
           deadline_warning_days: Number(warningDays),
           allow_ai_for_internal_docs: allowAiInternal,
+          ai_gemini_model: aiGeminiModel,
+          ai_thinking_level: aiThinkingLevel,
         }),
       });
       const json = await res.json();
@@ -254,17 +270,81 @@ export function SchoolSettingsPanel({
           </div>
         </div>
 
-        <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={allowAiInternal}
-            onChange={(e) => setAllowAiInternal(e.target.checked)}
-            className="accent-brand-navy"
-          />
-          <span>
-            Cho phép Trợ lý AI hỗ trợ đọc tài liệu nội bộ không chứa độ Mật
-          </span>
-        </label>
+        <div className="mt-5 rounded-lg border border-sky-200 bg-sky-50/40 p-4">
+          <p className="text-sm font-bold text-brand-navy">
+            Cấu hình Trợ lý AI (Google Gemini)
+          </p>
+          <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={allowAiInternal}
+              onChange={(e) => setAllowAiInternal(e.target.checked)}
+              className="accent-brand-navy"
+            />
+            <span>
+              Cho phép Trợ lý AI hỗ trợ đọc tài liệu nội bộ không chứa độ Mật
+            </span>
+          </label>
+
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Model AI ưu tiên
+              </label>
+              <select
+                value={aiGeminiModel}
+                onChange={(e) =>
+                  setAiGeminiModel(e.target.value as AllowedGeminiModel)
+                }
+                disabled={!allowAiInternal}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-navy focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+              >
+                {GEMINI_MODEL_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-600">
+                {
+                  GEMINI_MODEL_OPTIONS.find((opt) => opt.value === aiGeminiModel)
+                    ?.description
+                }
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Mức độ suy luận (Thinking Level — Gemini 4 & 3.8 Flash)
+              </label>
+              <select
+                value={aiThinkingLevel}
+                onChange={(e) =>
+                  setAiThinkingLevel(e.target.value as AdminThinkingLevel)
+                }
+                disabled={!allowAiInternal || !supportsThinkingLevelModel(aiGeminiModel)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-navy focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+              >
+                {GEMINI_THINKING_LEVEL_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-600">
+                {supportsThinkingLevelModel(aiGeminiModel)
+                  ? GEMINI_THINKING_LEVEL_OPTIONS.find(
+                      (opt) => opt.value === aiThinkingLevel
+                    )?.description
+                  : "Chỉ áp dụng cho model hỗ trợ suy luận (Gemini 4 Hydrogen, Gemini 3.8 Flash)."}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-2.5 text-xs text-slate-500">
+            Khi model ưu tiên hết hạn mức (HTTP 429) hoặc phản hồi quá thời gian chờ, hệ thống tự động chuyển sang model dự phòng tốc độ cao hơn trong danh sách.
+          </p>
+        </div>
 
         <div className="mt-5 flex justify-end">
           <button

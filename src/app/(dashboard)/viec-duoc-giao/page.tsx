@@ -1,12 +1,15 @@
 import { AccessDeniedCard } from "@/components/common/AccessDeniedCard";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ROLE_CODES } from "@/constants/roles";
+import { fetchTasksList } from "@/features/tasks/tasksQueryService";
 import { TasksWorkspace } from "@/features/tasks/TasksWorkspace";
 import {
   getCurrentUserContext,
   getDirectiveApprovalAuthority,
   hasAnyRole,
 } from "@/services/security/policyGuard";
+import { isServiceRoleConfigured } from "@/services/supabase/config";
+import type { TaskItem } from "@/types/domain.types";
 
 export default async function ViecDuocGiaoPage() {
   const ctx = await getCurrentUserContext();
@@ -21,6 +24,15 @@ export default async function ViecDuocGiaoPage() {
         <AccessDeniedCard message="Tài khoản Quản trị kỹ thuật chưa được cấp quyền xem nội dung công văn nghiệp vụ." />
       </>
     );
+  }
+
+  let initialTasks: TaskItem[] | null = null;
+  if (isServiceRoleConfigured()) {
+    try {
+      initialTasks = await fetchTasksList(ctx);
+    } catch {
+      initialTasks = null;
+    }
   }
 
   return (
@@ -38,6 +50,7 @@ export default async function ViecDuocGiaoPage() {
           ROLE_CODES.PHO_HIEU_TRUONG,
           ROLE_CODES.VAN_THU,
         ])}
+        initialTasks={initialTasks}
       />
     </>
   );

@@ -3,6 +3,7 @@
 import { AlertTriangle, Paperclip, Save, UploadCloud } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
+import { uploadDocumentFileClient } from "@/services/files/clientUploadService";
 import {
   DELIVERY_MODE_LABELS,
   OUTGOING_STATUSES,
@@ -78,19 +79,17 @@ export function OutgoingDraftEditor({
     if (!file) return;
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("confidentiality_level", "THUONG");
-      fd.append("owner_entity_type", "outgoing_documents");
-      fd.append("owner_entity_id", doc.id);
-
-      const res = await fetch("/api/files/upload", { method: "POST", body: fd });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.error ?? "Không tải được tệp lên.");
+      const result = await uploadDocumentFileClient({
+        file,
+        confidentialityLevel: "THUONG",
+        ownerEntityType: "outgoing_documents",
+        ownerEntityId: doc.id,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
         return;
       }
-      const uploaded = json.data.file as DocumentFile;
+      const uploaded = result.file;
       if (kind === "DRAFT") {
         setDraftFileId(uploaded.id);
       } else {

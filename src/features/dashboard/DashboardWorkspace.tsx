@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { ROLE_CODES, ROLE_LABELS, type RoleCode } from "@/constants/roles";
@@ -29,63 +29,9 @@ import {
   type NumberingMode,
   type OutgoingWorkflowStatus,
   type TaskStatus,
-  type UrgencyLevel,
 } from "@/constants/statuses";
+import type { DashboardPayload } from "@/features/dashboard/dashboardQueryService";
 import { formatDateVN, formatDocSequence } from "@/utils/dateVietnam";
-
-interface DashboardPayload {
-  mode: "TECH_ADMIN_ONLY" | "SCHOOL_WIDE" | "DEPARTMENT";
-  settings: {
-    school_name?: string;
-    governing_body?: string;
-    school_symbol_code?: string;
-    outgoing_numbering_mode?: string;
-    deadline_warning_days?: number;
-  } | null;
-  departments: Array<{
-    id: string;
-    code: string;
-    name: string;
-    is_active: boolean;
-  }>;
-  adminStats?: {
-    activeUsersCount: number;
-    activeDepartmentsCount: number;
-    activeDelegationsCount: number;
-    auditLogsCount: number;
-  };
-  stats?: {
-    urgentIncomingCount: number;
-    pendingDirectiveCount: number;
-    pendingDispatchCount: number;
-    incomingQueueCount: number;
-    pendingOutgoingApprovalCount: number;
-    outgoingReadyToNumberCount: number;
-    outgoingFailedCount: number;
-    newTasksCount: number;
-    activeTasksCount: number;
-    needSupplementTasksCount: number;
-    extensionPendingCount: number;
-    overdueTasksCount: number;
-    dueSoonTasksCount: number;
-    completedTasksCount: number;
-  };
-  priorityIncoming?: Array<{
-    id: string;
-    incoming_number: number | null;
-    official_symbol: string | null;
-    issuing_agency: string;
-    summary: string;
-    urgency_level: UrgencyLevel;
-    workflow_status: IncomingWorkflowStatus;
-  }>;
-  priorityTasks?: Array<{
-    id: string;
-    title: string;
-    internal_deadline_date: string;
-    status: TaskStatus;
-  }>;
-}
 
 interface SearchResultsPayload {
   incoming: Array<{
@@ -113,12 +59,15 @@ interface SearchResultsPayload {
 export function DashboardWorkspace({
   roleCodes,
   canViewBusinessDocs,
+  initialData = null,
 }: {
   roleCodes: RoleCode[];
   canViewBusinessDocs: boolean;
+  initialData?: DashboardPayload | null;
 }) {
-  const [data, setData] = useState<DashboardPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardPayload | null>(initialData);
+  const [loading, setLoading] = useState(!initialData);
+  const skipInitialFetchRef = useRef(Boolean(initialData));
   const [searchText, setSearchText] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] =
@@ -142,6 +91,10 @@ export function DashboardWorkspace({
   }, []);
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     void loadDashboard();
   }, [loadDashboard]);
 

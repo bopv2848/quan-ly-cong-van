@@ -1,6 +1,6 @@
 import { OUTGOING_STATUSES } from "@/constants/statuses";
+import { fetchOutgoingDocsPage } from "@/features/outgoing-docs/outgoingQueryService";
 import { createOutgoingSchema } from "@/features/outgoing-docs/outgoingSchemas";
-import { hydrateOutgoingDocuments } from "@/features/outgoing-docs/outgoingServerHelpers";
 import {
   extractRequestIp,
   writeAuditLog,
@@ -9,11 +9,9 @@ import {
   bindValidatedDocumentFiles,
   validateAttachableDocumentFiles,
 } from "@/services/security/fileOwnership";
-import { canAccessSchoolWideDocs } from "@/services/security/policyGuard";
 import { guardBusinessAccess } from "@/services/security/routeAuth";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
 import { isServiceRoleConfigured } from "@/services/supabase/config";
-import type { OutgoingDocument } from "@/types/domain.types";
 import { apiError, apiOk } from "@/utils/apiResponse";
 import { buildDefaultContentJson } from "@/utils/nd30FormatRules";
 
@@ -30,54 +28,27 @@ export async function GET(request: Request) {
   const docTypeFilter = searchParams.get("doc_type")?.trim() || "";
   const queryText = searchParams.get("q")?.trim() || "";
   const awaitingApproval = searchParams.get("awaiting_approval") === "1";
+  const pageParam = Number(searchParams.get("page") || 0) || undefined;
+  const pageSizeParam = Number(searchParams.get("pageSize") || 0) || undefined;
 
-  const admin = createSupabaseAdminClient();
-  let query = admin
-    .from("outgoing_documents")
-    .select("*")
-    .order("updated_at", { ascending: false })
-    .limit(120);
-
-  if (!canAccessSchoolWideDocs(auth.ctx)) {
-    const uid = auth.ctx.user.id;
-    query = query.or(
-      `created_by.eq.${uid},content_reviewer_id.eq.${uid},format_reviewer_id.eq.${uid},approver_id.eq.${uid}`
+  try {
+    const data = await fetchOutgoingDocsPage(auth.ctx, {
+      status: statusFilter,
+      docType: docTypeFilter,
+      queryText,
+      awaitingApproval,
+      page: pageParam,
+      pageSize: pageSizeParam,
+    });
+    return apiOk(data);
+  } catch (err) {
+    return apiError(
+      err instanceof Error
+        ? err.message
+        : "Không tải được danh sách công văn đi.",
+      500
     );
   }
-
-  if (awaitingApproval) {
-    query = query.in("workflow_status", [
-      OUTGOING_STATUSES.CHO_DUYET,
-      OUTGOING_STATUSES.CHO_RA_SOAT,
-    ]);
-  } else if (statusFilter) {
-    query = query.eq("workflow_status", statusFilter);
-  }
-
-  if (docTypeFilter) {
-    query = query.eq("doc_type", docTypeFilter);
-  }
-
-  if (queryText) {
-    const escaped = queryText.replace(/[%_,]/g, "");
-    if (escaped.length > 0) {
-      query = query.or(
-        `title_summary.ilike.%${escaped}%,official_symbol.ilike.%${escaped}%`
-      );
-    }
-  }
-
-  const { data: rawDocs, error } = await query;
-  if (error) {
-    return apiError(`Không tải được danh sách công văn đi: ${error.message}`, 500);
-  }
-
-  const hydrated = await hydrateOutgoingDocuments(
-    admin,
-    (rawDocs ?? []) as OutgoingDocument[]
-  );
-
-  return apiOk({ documents: hydrated });
 }
 
 export async function POST(request: Request) {

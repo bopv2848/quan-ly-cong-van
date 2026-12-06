@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { ROLE_CODES } from "@/constants/roles";
 import { CONFIDENTIALITY_LEVELS, type ConfidentialityLevel } from "@/constants/statuses";
 import {
   extractRequestIp,
@@ -9,12 +7,13 @@ import {
   extractDocumentTextSnippet,
   scanConfidentialityLocally,
 } from "@/services/security/confidentialityScanner";
-import {
-  canAccessOutgoingDocument,
-  canRegisterIncomingDocs,
-  hasAnyRole,
-} from "@/services/security/policyGuard";
 import { guardBusinessAccess } from "@/services/security/routeAuth";
+import {
+  ALLOWED_UPLOAD_MIME_TYPES,
+  buildPrivateUploadBucketPath,
+  MAX_UPLOAD_FILE_SIZE_BYTES,
+  validateUploadOwnerEntity,
+} from "@/services/security/uploadTicketService";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
 import { isServiceRoleConfigured } from "@/services/supabase/config";
 import {
@@ -23,25 +22,7 @@ import {
 } from "@/services/supabase/storageService";
 import { apiError, apiOk } from "@/utils/apiResponse";
 import { computeSha256Hex } from "@/utils/fileHash";
-import { hasValidFileMagicBytes, isValidUuid } from "@/utils/validators";
-
-const ALLOWED_OWNER_ENTITY_TYPES = new Set([
-  "incoming_documents",
-  "tasks",
-  "outgoing_documents",
-]);
-
-const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
-const ALLOWED_MIME_TYPES = new Set([
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "image/png",
-  "image/jpeg",
-]);
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_");
-}
+import { hasValidFileMagicBytes } from "@/utils/validators";
 
 export async function POST(request: Request) {
   const auth = await guardBusinessAccess();
@@ -66,11 +47,11 @@ export async function POST(request: Request) {
     return apiError("Không tìm thấy tệp đính kèm (trường 'file').", 400);
   }
 
-  if (fileEntry.size === 0 || fileEntry.size > MAX_FILE_SIZE_BYTES) {
-    return apiError("Dung lượng tệp phải lớn hơn 0 và không vượt quá 25MB.", 400);
+  if (fileEntry.size === 0 || fileEntry.size > MAX_UPLOAD_FILE_SIZE_BYTES) {
+    return apiError("Dung lượng tệp phải lớn hơn 0 và không vượt quá 50MB.", 400);
   }
 
-  if (!ALLOWED_MIME_TYPES.has(fileEntry.type)) {
+  if (!ALLOWED_UPLOAD_MIME_TYPES.has(fileEntry.type)) {
     return apiError(
       "Chỉ hỗ trợ tải lên tệp PDF, DOCX, PNG hoặc JPG.",
       400
@@ -92,76 +73,15 @@ export async function POST(request: Request) {
     ? String(formData.get("owner_entity_id")).trim()
     : null;
 
-  if ((ownerEntityType && !ownerEntityId) || (!ownerEntityType && ownerEntityId)) {
-    return apiError(
-      "Thông tin đối tượng sở hữu tệp không đầy đủ.",
-      400
-    );
-  }
-
   const admin = createSupabaseAdminClient();
-  if (ownerEntityType && ownerEntityId) {
-    if (!ALLOWED_OWNER_ENTITY_TYPES.has(ownerEntityType) || !isValidUuid(ownerEntityId)) {
-      return apiError("Đối tượng gắn tệp không hợp lệ.", 400);
-    }
-
-    if (ownerEntityType === "incoming_documents") {
-      if (!canRegisterIncomingDocs(auth.ctx)) {
-        return apiError(
-          "Bạn không có quyền gắn tệp trực tiếp vào hồ sơ công văn đến.",
-          403
-        );
-      }
-      const { data: doc } = await admin
-        .from("incoming_documents")
-        .select("id")
-        .eq("id", ownerEntityId)
-        .maybeSingle();
-      if (!doc) {
-        return apiError("Không tìm thấy hồ sơ công văn đến.", 404);
-      }
-    } else if (ownerEntityType === "tasks") {
-      const { data: task } = await admin
-        .from("tasks")
-        .select("id, lead_department_id, directive:approval_directives(dispatched_at)")
-        .eq("id", ownerEntityId)
-        .maybeSingle();
-      if (!task) {
-        return apiError("Không tìm thấy nhiệm vụ yêu cầu.", 404);
-      }
-      const directive = Array.isArray(task.directive)
-        ? task.directive[0]
-        : task.directive;
-      const isClerkOrBgh = hasAnyRole(auth.ctx, [
-        ROLE_CODES.HIEU_TRUONG,
-        ROLE_CODES.PHO_HIEU_TRUONG,
-        ROLE_CODES.VAN_THU,
-      ]);
-      const isLeadDept = auth.ctx.departmentIds.includes(task.lead_department_id);
-      if (!directive?.dispatched_at || (!isLeadDept && !isClerkOrBgh)) {
-        return apiError(
-          "Bạn không có quyền tải tệp minh chứng cho nhiệm vụ này.",
-          403
-        );
-      }
-    } else if (ownerEntityType === "outgoing_documents") {
-      const { data: outDoc } = await admin
-        .from("outgoing_documents")
-        .select(
-          "id, created_by, content_reviewer_id, format_reviewer_id, approver_id"
-        )
-        .eq("id", ownerEntityId)
-        .maybeSingle();
-      if (!outDoc) {
-        return apiError("Không tìm thấy hồ sơ công văn đi.", 404);
-      }
-      if (!canAccessOutgoingDocument(auth.ctx, outDoc)) {
-        return apiError(
-          "Bạn không có quyền gắn tệp cho hồ sơ công văn đi này.",
-          403
-        );
-      }
-    }
+  const ownerCheck = await validateUploadOwnerEntity({
+    admin,
+    ctx: auth.ctx,
+    ownerEntityType,
+    ownerEntityId,
+  });
+  if (!ownerCheck.ok) {
+    return apiError(ownerCheck.error, ownerCheck.status);
   }
 
   const arrayBuffer = await fileEntry.arrayBuffer();
@@ -180,8 +100,7 @@ export async function POST(request: Request) {
     rawTextSnippet: extractDocumentTextSnippet(buffer, fileEntry.type),
   });
 
-  const now = new Date();
-  const bucketPath = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}-${sanitizeFilename(fileEntry.name)}`;
+  const bucketPath = buildPrivateUploadBucketPath(fileEntry.name);
 
   try {
     await uploadPrivateDocumentBuffer({
@@ -229,6 +148,7 @@ export async function POST(request: Request) {
       sha256_hash: sha256Hash,
       confidentiality_level: levelRaw,
       is_ai_blocked: scanResult.isAiBlocked,
+      upload_mode: "PROXY_API",
     },
     ipAddress: extractRequestIp(request.headers),
   });

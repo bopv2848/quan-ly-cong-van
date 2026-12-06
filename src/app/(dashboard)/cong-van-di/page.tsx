@@ -2,7 +2,12 @@ import { Suspense } from "react";
 import { AccessDeniedCard } from "@/components/common/AccessDeniedCard";
 import { PageHeader } from "@/components/common/PageHeader";
 import { OutgoingDocsWorkspace } from "@/features/outgoing-docs/OutgoingDocsWorkspace";
+import {
+  fetchOutgoingDocsPage,
+  type OutgoingListPagePayload,
+} from "@/features/outgoing-docs/outgoingQueryService";
 import { getCurrentUserContext } from "@/services/security/policyGuard";
+import { isServiceRoleConfigured } from "@/services/supabase/config";
 
 export default async function CongVanDiPage() {
   const ctx = await getCurrentUserContext();
@@ -19,6 +24,18 @@ export default async function CongVanDiPage() {
     );
   }
 
+  let initialData: OutgoingListPagePayload | null = null;
+  if (isServiceRoleConfigured()) {
+    try {
+      initialData = await fetchOutgoingDocsPage(ctx, {
+        page: 1,
+        pageSize: 25,
+      });
+    } catch {
+      initialData = null;
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -32,7 +49,7 @@ export default async function CongVanDiPage() {
           </div>
         }
       >
-        <OutgoingDocsWorkspace />
+        <OutgoingDocsWorkspace initialData={initialData} />
       </Suspense>
     </>
   );

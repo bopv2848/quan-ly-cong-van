@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import { uploadDocumentFileClient } from "@/services/files/clientUploadService";
 import type {
   ApprovalDirective,
   DocumentExtraction,
@@ -11,12 +12,19 @@ import type {
 } from "@/types/domain.types";
 import { formatIsoDatesInTextVN } from "@/utils/dateVietnam";
 
+export interface IncomingAiRuntimeConfig {
+  model: string;
+  thinkingLevel: "low" | "medium" | "high";
+  allowAi: boolean;
+}
+
 export interface IncomingDetailResponse {
   document: IncomingDocument;
   files: DocumentFile[];
   extractions: DocumentExtraction[];
   directives: ApprovalDirective[];
   tasks: TaskItem[];
+  aiConfig?: IncomingAiRuntimeConfig;
 }
 
 export function useIncomingDocDetail(docId: string) {
@@ -36,6 +44,9 @@ export function useIncomingDocDetail(docId: string) {
 
   const [saving, setSaving] = useState(false);
   const [runningAi, setRunningAi] = useState(false);
+  const [aiRunMode, setAiRunMode] = useState<"AUTO" | "MOCK" | "MANUAL" | null>(
+    null
+  );
   const [presenting, setPresenting] = useState(false);
   const [showPresentModal, setShowPresentModal] = useState(false);
   const [uploadingAppendix, setUploadingAppendix] = useState(false);
@@ -132,6 +143,7 @@ export function useIncomingDocDetail(docId: string) {
 
   async function handleRunExtraction(mode: "AUTO" | "MOCK") {
     setRunningAi(true);
+    setAiRunMode(mode);
     setFallbackNotice(null);
     try {
       const res = await fetch(`/api/incoming-docs/${docId}/extract`, {
@@ -155,6 +167,7 @@ export function useIncomingDocDetail(docId: string) {
       toast.error("Lỗi kết nối khi chạy Trợ lý AI.");
     } finally {
       setRunningAi(false);
+      setAiRunMode(null);
     }
   }
 
@@ -164,6 +177,7 @@ export function useIncomingDocDetail(docId: string) {
       return;
     }
     setRunningAi(true);
+    setAiRunMode("MANUAL");
     try {
       const lines = manualRequirementsText
         .split("\n")
@@ -206,6 +220,7 @@ export function useIncomingDocDetail(docId: string) {
       toast.error("Lỗi kết nối khi lưu Phiếu trình thủ công.");
     } finally {
       setRunningAi(false);
+      setAiRunMode(null);
     }
   }
 
@@ -243,16 +258,14 @@ export function useIncomingDocDetail(docId: string) {
 
     setUploadingAppendix(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("confidentiality_level", data.document.confidentiality_level);
-      fd.append("owner_entity_type", "incoming_documents");
-      fd.append("owner_entity_id", docId);
-
-      const upRes = await fetch("/api/files/upload", { method: "POST", body: fd });
-      const upJson = await upRes.json();
-      if (!upRes.ok || !upJson.success) {
-        toast.error(upJson.error ?? "Không tải được tệp phụ lục.");
+      const uploadRes = await uploadDocumentFileClient({
+        file,
+        confidentialityLevel: data.document.confidentiality_level,
+        ownerEntityType: "incoming_documents",
+        ownerEntityId: docId,
+      });
+      if (!uploadRes.ok) {
+        toast.error(uploadRes.error);
         return;
       }
 
@@ -260,7 +273,7 @@ export function useIncomingDocDetail(docId: string) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          append_appendix_file_ids: [upJson.data.file.id],
+          append_appendix_file_ids: [uploadRes.file.id],
           missing_appendix_flag: false,
         }),
       });
@@ -326,6 +339,7 @@ export function useIncomingDocDetail(docId: string) {
     setManualRequirementsText,
     saving,
     runningAi,
+    aiRunMode,
     presenting,
     showPresentModal,
     setShowPresentModal,

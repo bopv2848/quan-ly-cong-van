@@ -7,6 +7,7 @@ import {
   type ConfidentialityLevel,
   type UrgencyLevel,
 } from "@/constants/statuses";
+import { fetchIncomingDocsList } from "@/features/incoming-docs/incomingQueryService";
 import {
   extractRequestIp,
   writeAuditLog,
@@ -21,7 +22,6 @@ import {
   validateAttachableDocumentFiles,
 } from "@/services/security/fileOwnership";
 import {
-  canAccessSchoolWideDocs,
   canRegisterIncomingDocs,
 } from "@/services/security/policyGuard";
 import { guardBusinessAccess } from "@/services/security/routeAuth";
@@ -30,11 +30,7 @@ import { isServiceRoleConfigured } from "@/services/supabase/config";
 import { allocateIncomingNumber } from "@/services/supabase/incomingNumberService";
 import { downloadPrivateDocumentBuffer } from "@/services/supabase/storageService";
 import { apiError, apiOk } from "@/utils/apiResponse";
-import {
-  calculateDuePresentAt,
-  isIsoDateInRange,
-  toVietnamIsoDate,
-} from "@/utils/dateVietnam";
+import { calculateDuePresentAt } from "@/utils/dateVietnam";
 
 const createIncomingSchema = z.object({
   issuing_agency: z.string().trim().min(2, "Cần nhập cơ quan ban hành").max(200),
@@ -95,6 +91,8 @@ export async function GET(request: Request) {
   const yearParam = Number(searchParams.get("year") || new Date().getFullYear());
   const fromDate = searchParams.get("fromDate")?.trim() || undefined;
   const toDate = searchParams.get("toDate")?.trim() || undefined;
+  const pageParam = Number(searchParams.get("page") || 0) || undefined;
+  const pageSizeParam = Number(searchParams.get("pageSize") || 0) || undefined;
 
   if (
     (fromDate && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) ||
@@ -106,142 +104,27 @@ export async function GET(request: Request) {
     return apiError("Từ ngày không được lớn hơn Đến ngày.", 400);
   }
 
-  const admin = createSupabaseAdminClient();
-  const schoolWide = canAccessSchoolWideDocs(auth.ctx);
-
-  let allowedIncomingIds: string[] | null = null;
-  if (!schoolWide) {
-    // Nghiệm thu 1: Bộ phận chỉ xem được văn bản sau khi đã Chuyển giao và thuộc phạm vi nhiệm vụ của mình
-    const { data: tasks, error: taskErr } = await admin
-      .from("tasks")
-      .select(
-        "incoming_document_id, lead_department_id, coordinating_department_ids, cc_user_ids, verifier_user_id, directive:approval_directives(dispatched_at)"
-      );
-
-    if (taskErr) {
-      return apiError(`Lỗi kiểm tra phạm vi hồ sơ: ${taskErr.message}`, 500);
-    }
-
-    const matchedIds = new Set<string>();
-    for (const t of tasks ?? []) {
-      const directive = Array.isArray(t.directive)
-        ? t.directive[0]
-        : t.directive;
-      if (!directive?.dispatched_at) continue;
-
-      const isRelevant =
-        t.verifier_user_id === auth.ctx.user.id ||
-        (t.cc_user_ids ?? []).includes(auth.ctx.user.id) ||
-        auth.ctx.departmentIds.includes(t.lead_department_id) ||
-        (t.coordinating_department_ids ?? []).some((id: string) =>
-          auth.ctx.departmentIds.includes(id)
-        );
-      if (isRelevant) {
-        matchedIds.add(t.incoming_document_id);
-      }
-    }
-    allowedIncomingIds = Array.from(matchedIds);
-    if (allowedIncomingIds.length === 0) {
-      return apiOk({
-        items: [],
-        stats: { urgentPending: 0, waitingApproval: 0, overduePresent: 0, total: 0 },
-      });
-    }
+  try {
+    const data = await fetchIncomingDocsList(auth.ctx, {
+      status: statusFilter,
+      urgency: urgencyFilter,
+      search: searchFilter,
+      year: yearParam,
+      fromDate,
+      toDate,
+      page: pageParam,
+      pageSize: pageSizeParam,
+      includeLatestExtractions: true,
+    });
+    return apiOk(data);
+  } catch (err) {
+    return apiError(
+      err instanceof Error
+        ? err.message
+        : "Không tải được danh sách công văn đến.",
+      500
+    );
   }
-
-  let query = admin
-    .from("incoming_documents")
-    .select(
-      "*, primary_file:document_files!incoming_documents_primary_file_id_fkey(id, original_filename, mime_type, file_size, sha256_hash, confidentiality_level, is_scanned), directives:approval_directives(id, submitted_at, due_present_at, is_late_presentation, approved_at, dispatched_at, directive_content, return_reason)"
-    )
-    .order("received_at", { ascending: false });
-
-  if (!fromDate && !toDate) {
-    query = query.eq("registry_year", yearParam);
-  }
-
-  if (allowedIncomingIds) {
-    query = query
-      .in("id", allowedIncomingIds)
-      .in("workflow_status", [
-        INCOMING_STATUSES.DA_CHUYEN_GIAO,
-        INCOMING_STATUSES.DANG_THUC_HIEN,
-        INCOMING_STATUSES.HOAN_THANH,
-      ]);
-  }
-
-  const { data: docs, error } = await query;
-  if (error) {
-    return apiError(`Không tải được danh sách công văn đến: ${error.message}`, 500);
-  }
-
-  const allItems = (docs ?? []).filter((d) =>
-    isIsoDateInRange(toVietnamIsoDate(d.received_at), fromDate, toDate)
-  );
-  const nowMs = Date.now();
-  const stats = {
-    urgentPending: allItems.filter(
-      (d) =>
-        d.urgency_level !== URGENCY_LEVELS.THUONG &&
-        ![
-          INCOMING_STATUSES.HOAN_THANH,
-          INCOMING_STATUSES.CHI_DE_BIET_KET_THUC,
-        ].includes(d.workflow_status)
-    ).length,
-    waitingApproval: allItems.filter(
-      (d) => d.workflow_status === INCOMING_STATUSES.CHO_DUYET
-    ).length,
-    overduePresent: allItems.filter((d) => {
-      if (
-        ![
-          INCOMING_STATUSES.HANG_DOI,
-          INCOMING_STATUSES.DA_DANG_KY,
-          INCOMING_STATUSES.YEU_CAU_BO_SUNG,
-        ].includes(d.workflow_status)
-      ) {
-        return false;
-      }
-      const dueIso = calculateDuePresentAt(d.received_at, d.urgency_level as UrgencyLevel);
-      return new Date(dueIso).getTime() < nowMs;
-    }).length,
-    total: allItems.length,
-  };
-
-  const filtered = allItems.filter((d) => {
-    if (statusFilter && d.workflow_status !== statusFilter) return false;
-    if (urgencyFilter && d.urgency_level !== urgencyFilter) return false;
-    if (searchFilter) {
-      const hay = `${d.incoming_number ?? ""} ${d.official_symbol ?? ""} ${d.issuing_agency} ${d.summary}`.toLowerCase();
-      if (!hay.includes(searchFilter)) return false;
-    }
-    return true;
-  });
-
-  const latestExtractionByDocId = new Map<string, unknown>();
-  if (schoolWide && filtered.length > 0) {
-    const docIds = filtered.map((d) => d.id as string);
-    const { data: extRows } = await admin
-      .from("document_extractions")
-      .select("id, incoming_document_id, provider, structured_payload, created_at")
-      .in("incoming_document_id", docIds)
-      .order("created_at", { ascending: false });
-
-    for (const ext of extRows ?? []) {
-      const docId = ext.incoming_document_id as string;
-      if (!latestExtractionByDocId.has(docId)) {
-        latestExtractionByDocId.set(docId, ext);
-      }
-    }
-  }
-
-  const enrichedItems = filtered.map((d) => ({
-    ...d,
-    latest_extraction: schoolWide
-      ? latestExtractionByDocId.get(d.id as string) ?? null
-      : null,
-  }));
-
-  return apiOk({ items: enrichedItems, stats });
 }
 
 export async function POST(request: Request) {

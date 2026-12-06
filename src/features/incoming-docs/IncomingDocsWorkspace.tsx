@@ -12,10 +12,14 @@ import {
   Plus,
   Search,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DateInputVN } from "@/components/common/DateInputVN";
 import { EmptyState } from "@/components/common/EmptyState";
+import {
+  PaginationBar,
+  type PaginationMeta,
+} from "@/components/common/PaginationBar";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   CONFIDENTIALITY_LEVELS,
@@ -26,46 +30,54 @@ import {
   URGENCY_LEVELS,
   URGENCY_TONES,
 } from "@/constants/statuses";
-import type { IncomingDocument } from "@/types/domain.types";
+import type {
+  IncomingListItem,
+  IncomingListPayload,
+  IncomingStats,
+} from "./incomingQueryService";
 import { formatDateTimeVN, formatDateVN, formatDocSequence } from "@/utils/dateVietnam";
 import { IncomingQueueModal } from "./IncomingQueueModal";
 
-interface IncomingListItem extends IncomingDocument {
-  primary_file?: {
-    id: string;
-    original_filename: string;
-    mime_type: string;
-  } | null;
-}
-
-interface IncomingStats {
-  urgentPending: number;
-  waitingApproval: number;
-  overduePresent: number;
-  total: number;
-}
-
 interface IncomingDocsWorkspaceProps {
   canRegister: boolean;
+  initialData?: IncomingListPayload | null;
 }
 
 export function IncomingDocsWorkspace({
   canRegister,
+  initialData = null,
 }: IncomingDocsWorkspaceProps) {
   const router = useRouter();
-  const [items, setItems] = useState<IncomingListItem[]>([]);
-  const [stats, setStats] = useState<IncomingStats>({
-    urgentPending: 0,
-    waitingApproval: 0,
-    overduePresent: 0,
-    total: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<IncomingListItem[]>(
+    initialData?.items ?? []
+  );
+  const [stats, setStats] = useState<IncomingStats>(
+    initialData?.stats ?? {
+      urgentPending: 0,
+      waitingApproval: 0,
+      overduePresent: 0,
+      total: 0,
+    }
+  );
+  const [loading, setLoading] = useState(!initialData);
+  const skipInitialFetchRef = useRef(Boolean(initialData));
   const [statusFilter, setStatusFilter] = useState("");
   const [urgencyFilter, setUrgencyFilter] = useState("");
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [page, setPage] = useState(initialData?.pagination.page ?? 1);
+  const [pageSize, setPageSize] = useState(
+    initialData?.pagination.pageSize ?? 25
+  );
+  const [pagination, setPagination] = useState<PaginationMeta>(
+    initialData?.pagination ?? {
+      page: 1,
+      pageSize: 25,
+      totalItems: initialData?.items.length ?? 0,
+      totalPages: 1,
+    }
+  );
   const [modalOpen, setModalOpen] = useState(false);
 
   const loadDocs = useCallback(async () => {
@@ -81,6 +93,8 @@ export function IncomingDocsWorkspace({
       if (search.trim()) qs.set("search", search.trim());
       if (fromDate) qs.set("fromDate", fromDate);
       if (toDate) qs.set("toDate", toDate);
+      qs.set("page", String(page));
+      qs.set("pageSize", String(pageSize));
 
       const res = await fetch(`/api/incoming-docs?${qs.toString()}`);
       const json = await res.json();
@@ -90,14 +104,21 @@ export function IncomingDocsWorkspace({
       }
       setItems((json.data.items ?? []) as IncomingListItem[]);
       setStats(json.data.stats as IncomingStats);
+      if (json.data.pagination) {
+        setPagination(json.data.pagination as PaginationMeta);
+      }
     } catch {
       toast.error("Lỗi kết nối khi tải công văn đến.");
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, urgencyFilter, search, fromDate, toDate]);
+  }, [statusFilter, urgencyFilter, search, fromDate, toDate, page, pageSize]);
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     void loadDocs();
   }, [loadDocs]);
 
@@ -203,14 +224,20 @@ export function IncomingDocsWorkspace({
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Tìm số đến, ký hiệu, cơ quan, trích yếu..."
               className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-brand-navy focus:outline-none"
             />
           </div>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
             <option value="">Tất cả trạng thái</option>
@@ -222,7 +249,10 @@ export function IncomingDocsWorkspace({
           </select>
           <select
             value={urgencyFilter}
-            onChange={(e) => setUrgencyFilter(e.target.value)}
+            onChange={(e) => {
+              setUrgencyFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
             <option value="">Tất cả độ khẩn</option>
@@ -236,7 +266,10 @@ export function IncomingDocsWorkspace({
             <div className="w-44">
               <DateInputVN
                 value={fromDate}
-                onChange={setFromDate}
+                onChange={(val) => {
+                  setFromDate(val);
+                  setPage(1);
+                }}
                 placeholder="Từ dd/mm/yyyy"
                 ariaLabel="Lọc từ ngày nhận"
                 className="py-2 text-xs"
@@ -246,7 +279,10 @@ export function IncomingDocsWorkspace({
             <div className="w-44">
               <DateInputVN
                 value={toDate}
-                onChange={setToDate}
+                onChange={(val) => {
+                  setToDate(val);
+                  setPage(1);
+                }}
                 placeholder="Đến dd/mm/yyyy"
                 ariaLabel="Lọc đến ngày nhận"
                 className="py-2 text-xs"
@@ -258,6 +294,7 @@ export function IncomingDocsWorkspace({
                 onClick={() => {
                   setFromDate("");
                   setToDate("");
+                  setPage(1);
                 }}
                 className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
               >
@@ -384,6 +421,18 @@ export function IncomingDocsWorkspace({
           </div>
         </div>
       )}
+
+      {!loading ? (
+        <PaginationBar
+          pagination={pagination}
+          onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+          itemLabel="công văn đến"
+        />
+      ) : null}
 
       <IncomingQueueModal
         open={modalOpen}

@@ -46,6 +46,27 @@ export async function createPrivateSignedUrl(
   return data.signedUrl;
 }
 
+export async function createPrivateSignedUploadUrl(
+  bucketPath: string
+): Promise<{ signedUrl: string; token: string; path: string }> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage
+    .from(PRIVATE_BUCKET_NAME)
+    .createSignedUploadUrl(bucketPath);
+
+  if (error || !data?.signedUrl || !data?.token) {
+    throw new Error(
+      `Không thể tạo liên kết tải tệp trực tiếp: ${error?.message ?? "Lỗi không xác định"}`
+    );
+  }
+
+  return {
+    signedUrl: data.signedUrl,
+    token: data.token,
+    path: data.path,
+  };
+}
+
 export async function downloadPrivateDocumentBuffer(
   bucketPath: string
 ): Promise<Buffer> {

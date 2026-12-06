@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckSquare } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TASK_STATUS_LABELS, TASK_STATUSES } from "@/constants/statuses";
@@ -14,6 +14,7 @@ interface TasksWorkspaceProps {
   userDepartmentIds: string[];
   isApprovalAuthority: boolean;
   isClerkOrBgh: boolean;
+  initialTasks?: TaskItem[] | null;
 }
 
 export function TasksWorkspace({
@@ -21,9 +22,11 @@ export function TasksWorkspace({
   userDepartmentIds,
   isApprovalAuthority,
   isClerkOrBgh,
+  initialTasks = null,
 }: TasksWorkspaceProps) {
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tasks, setTasks] = useState<TaskItem[]>(initialTasks ?? []);
+  const [loading, setLoading] = useState(initialTasks === null);
+  const skipInitialFetchRef = useRef(initialTasks !== null);
   const [statusFilter, setStatusFilter] = useState("");
 
   const loadTasks = useCallback(async () => {
@@ -45,6 +48,10 @@ export function TasksWorkspace({
   }, [statusFilter]);
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     void loadTasks();
   }, [loadTasks]);
 

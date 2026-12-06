@@ -1,11 +1,16 @@
 import { AccessDeniedCard } from "@/components/common/AccessDeniedCard";
 import { PageHeader } from "@/components/common/PageHeader";
+import {
+  fetchApprovalsInitialData,
+  type ApprovalsInitialData,
+} from "@/features/approvals/approvalsQueryService";
 import { ApprovalsWorkspace } from "@/features/approvals/ApprovalsWorkspace";
 import {
   canDispatchDirective,
   getCurrentUserContext,
   getDirectiveApprovalAuthority,
 } from "@/services/security/policyGuard";
+import { isServiceRoleConfigured } from "@/services/supabase/config";
 
 export default async function HoSoChoDuyetPage() {
   const ctx = await getCurrentUserContext();
@@ -22,6 +27,15 @@ export default async function HoSoChoDuyetPage() {
     );
   }
 
+  let initialData: ApprovalsInitialData | null = null;
+  if (isServiceRoleConfigured()) {
+    try {
+      initialData = await fetchApprovalsInitialData(ctx);
+    } catch {
+      initialData = null;
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -32,6 +46,7 @@ export default async function HoSoChoDuyetPage() {
         currentUserId={ctx.user.id}
         canApprove={getDirectiveApprovalAuthority(ctx).allowed}
         canDispatch={canDispatchDirective(ctx)}
+        initialData={initialData}
       />
     </>
   );

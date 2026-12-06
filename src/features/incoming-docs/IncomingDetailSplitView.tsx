@@ -57,9 +57,11 @@ export function IncomingDetailSplitView({
     );
   }
 
-  const { document: doc, files, extractions, directives, tasks } = vm.data;
+  const { document: doc, files, extractions, directives, tasks, aiConfig } = vm.data;
   const latestExt = extractions[0] ?? null;
   const latestDir = directives[0] ?? null;
+  const primaryFile =
+    files.find((f) => f.id === doc.primary_file_id) ?? files[0] ?? null;
 
   const duePresentAt =
     latestDir?.due_present_at ??
@@ -180,6 +182,9 @@ export function IncomingDetailSplitView({
             <IncomingExtractionPanel
               latestExt={latestExt}
               runningAi={vm.runningAi}
+              aiRunMode={vm.aiRunMode}
+              aiConfig={aiConfig}
+              primaryFileSize={primaryFile?.file_size ?? null}
               aiBlockedBanner={vm.aiBlockedBanner}
               fallbackNotice={vm.fallbackNotice}
               manualRequirementsText={vm.manualRequirementsText}

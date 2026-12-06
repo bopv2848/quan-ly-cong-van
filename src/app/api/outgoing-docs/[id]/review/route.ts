@@ -1,4 +1,6 @@
 import { z } from "zod";
+
+export const maxDuration = 60;
 import { ROLE_CODES } from "@/constants/roles";
 import {
   OUTGOING_STATUSES,
@@ -131,11 +133,12 @@ export async function POST(
   if (input.action === "RUN_FORMAT_CHECK") {
     let aiFindings: OutgoingReviewFinding[] = [];
     let aiNotice: string | undefined;
+    let aiModel: string | undefined;
 
     if (input.use_ai) {
       const { data: settings } = await admin
         .from("school_settings")
-        .select("allow_ai_for_internal_docs")
+        .select("*")
         .limit(1)
         .maybeSingle();
 
@@ -146,9 +149,18 @@ export async function POST(
         content,
         recipients,
         allowAiForInternalDocs: Boolean(settings?.allow_ai_for_internal_docs),
+        preferredModel:
+          typeof settings?.ai_gemini_model === "string"
+            ? settings.ai_gemini_model
+            : undefined,
+        thinkingLevel:
+          typeof settings?.ai_thinking_level === "string"
+            ? (settings.ai_thinking_level as "low" | "medium" | "high")
+            : undefined,
       });
       aiFindings = aiRes.findings;
       aiNotice = aiRes.notice;
+      aiModel = aiRes.model;
     }
 
     const existingReviewerFindings = (
@@ -177,6 +189,7 @@ export async function POST(
       findings: combinedFindings,
       hasBlockingErrors: hasHardErrors,
       notice: aiNotice,
+      aiModel,
     });
   }
 

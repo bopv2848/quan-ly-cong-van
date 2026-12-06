@@ -36,6 +36,8 @@ export interface SchoolSettings {
   holidays: string[];
   deadline_warning_days: number;
   allow_ai_for_internal_docs: boolean;
+  ai_gemini_model?: string;
+  ai_thinking_level?: "low" | "medium" | "high";
   updated_at: string;
 }
 
@@ -164,6 +166,7 @@ export interface AiExtractionPayload {
   missing_appendix_suspected: boolean;
   scan_quality_warning: string | null;
   warning_flags: string[];
+  model_used?: string;
 }
 
 export interface DocumentExtraction {
