@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
-  Clock,
+  ArrowUpRight,
   FileText,
   Flame,
   Inbox,
   Lock,
   Plus,
+  RotateCcw,
   Search,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -35,7 +36,12 @@ import type {
   IncomingListPayload,
   IncomingStats,
 } from "./incomingQueryService";
-import { formatDateTimeVN, formatDateVN, formatDocSequence } from "@/utils/dateVietnam";
+import {
+  formatDateTimeVN,
+  formatDateVN,
+  formatDocSequence,
+} from "@/utils/dateVietnam";
+import { IncomingKpiGrid } from "./IncomingKpiGrid";
 import { IncomingQueueModal } from "./IncomingQueueModal";
 
 interface IncomingDocsWorkspaceProps {
@@ -64,6 +70,7 @@ export function IncomingDocsWorkspace({
   const [statusFilter, setStatusFilter] = useState("");
   const [urgencyFilter, setUrgencyFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(initialData?.pagination.page ?? 1);
@@ -80,6 +87,15 @@ export function IncomingDocsWorkspace({
   );
   const [modalOpen, setModalOpen] = useState(false);
 
+  useEffect(() => {
+    if (search === debouncedSearch) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, debouncedSearch]);
+
   const loadDocs = useCallback(async () => {
     if (fromDate && toDate && fromDate > toDate) {
       toast.error("Từ ngày không được lớn hơn Đến ngày.");
@@ -90,7 +106,7 @@ export function IncomingDocsWorkspace({
       const qs = new URLSearchParams();
       if (statusFilter) qs.set("status", statusFilter);
       if (urgencyFilter) qs.set("urgency", urgencyFilter);
-      if (search.trim()) qs.set("search", search.trim());
+      if (debouncedSearch.trim()) qs.set("search", debouncedSearch.trim());
       if (fromDate) qs.set("fromDate", fromDate);
       if (toDate) qs.set("toDate", toDate);
       qs.set("page", String(page));
@@ -112,7 +128,15 @@ export function IncomingDocsWorkspace({
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, urgencyFilter, search, fromDate, toDate, page, pageSize]);
+  }, [
+    statusFilter,
+    urgencyFilter,
+    debouncedSearch,
+    fromDate,
+    toDate,
+    page,
+    pageSize,
+  ]);
 
   useEffect(() => {
     if (skipInitialFetchRef.current) {
@@ -121,6 +145,20 @@ export function IncomingDocsWorkspace({
     }
     void loadDocs();
   }, [loadDocs]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() || statusFilter || urgencyFilter || fromDate || toDate
+  );
+
+  function handleResetFilters() {
+    setSearch("");
+    setDebouncedSearch("");
+    setStatusFilter("");
+    setUrgencyFilter("");
+    setFromDate("");
+    setToDate("");
+    setPage(1);
+  }
 
   const urgentItems = items.filter(
     (d) =>
@@ -133,60 +171,29 @@ export function IncomingDocsWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Tổng công văn năm nay</p>
-          <p className="mt-1 text-2xl font-bold text-brand-navy">{stats.total}</p>
-        </div>
-        <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-red-800">
-              Hồ sơ Khẩn / Hỏa tốc đang xử lý
-            </p>
-            <Flame className="h-4 w-4 text-brand-crimson" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-brand-crimson">
-            {stats.urgentPending}
-          </p>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-amber-900">
-              Chờ Hiệu trưởng duyệt
-            </p>
-            <Clock className="h-4 w-4 text-brand-amber" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-brand-amber">
-            {stats.waitingApproval}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-700">
-              Cảnh báo chậm trình (Điều 23)
-            </p>
-            <AlertTriangle className="h-4 w-4 text-brand-amber" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {stats.overduePresent}
-          </p>
-        </div>
-      </div>
+      <IncomingKpiGrid stats={stats} />
 
       {urgentItems.length > 0 ? (
-        <section className="rounded-xl border border-red-200 bg-red-50/60 p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <Flame className="h-4 w-4 text-brand-crimson" />
-            <h2 className="text-sm font-bold text-brand-crimson">
-              Khu vực ưu tiên Khẩn / Hỏa tốc ({urgentItems.length})
-            </h2>
+        <section className="rounded-2xl border border-red-200/90 bg-red-50/50 p-5 shadow-xs">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-crimson text-white">
+                <Flame className="h-4 w-4" />
+              </span>
+              <h2 className="text-sm font-bold text-brand-crimson">
+                Khu vực ưu tiên Khẩn / Hỏa tốc ({urgentItems.length})
+              </h2>
+            </div>
+            <span className="text-xs font-medium text-red-700/80">
+              Cần trình duyệt và xử lý ngay trong ngày
+            </span>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {urgentItems.slice(0, 4).map((doc) => (
               <Link
                 key={doc.id}
                 href={`/cong-van-den/${doc.id}`}
-                className="flex flex-col justify-between rounded-lg border border-red-200 bg-white p-3.5 transition-shadow hover:shadow-sm"
+                className="group flex flex-col justify-between rounded-xl border border-red-200/80 border-l-4 border-l-brand-crimson bg-white p-4 transition-all hover:border-red-300 hover:shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -199,17 +206,21 @@ export function IncomingDocsWorkspace({
                       tone={INCOMING_STATUS_TONES[doc.workflow_status]}
                     />
                   </div>
-                  <span className="text-xs font-semibold text-slate-500">
+                  <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums">
                     {doc.incoming_number
                       ? `Số đến ${formatDocSequence(doc.incoming_number)}`
                       : "Chưa cấp số"}
                   </span>
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-900">
+                <p
+                  title={doc.summary}
+                  className="mt-2.5 line-clamp-2 text-sm font-semibold text-ink-primary transition-colors group-hover:text-brand-navy"
+                >
                   {doc.summary}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {doc.issuing_agency} • Nhận lúc {formatDateTimeVN(doc.received_at)}
+                <p className="mt-1.5 text-xs text-ink-muted">
+                  {doc.issuing_agency} • Nhận lúc{" "}
+                  {formatDateTimeVN(doc.received_at)}
                 </p>
               </Link>
             ))}
@@ -217,107 +228,123 @@ export function IncomingDocsWorkspace({
         </section>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
-          <div className="relative min-w-60 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <div className="relative min-w-60 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm số đến, ký hiệu, cơ quan, trích yếu..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pr-9 pl-10 text-sm text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setDebouncedSearch("");
+                    setPage(1);
+                  }}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            <select
+              value={statusFilter}
               onChange={(e) => {
-                setSearch(e.target.value);
+                setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm số đến, ký hiệu, cơ quan, trích yếu..."
-              className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-brand-navy focus:outline-none"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Tất cả trạng thái</option>
-            {Object.entries(INCOMING_STATUS_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={urgencyFilter}
-            onChange={(e) => {
-              setUrgencyFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Tất cả độ khẩn</option>
-            {Object.entries(URGENCY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-44">
-              <DateInputVN
-                value={fromDate}
-                onChange={(val) => {
-                  setFromDate(val);
-                  setPage(1);
-                }}
-                placeholder="Từ dd/mm/yyyy"
-                ariaLabel="Lọc từ ngày nhận"
-                className="py-2 text-xs"
-              />
+              aria-label="Lọc theo trạng thái xử lý"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-primary transition-colors focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="">Tất cả trạng thái</option>
+              {Object.entries(INCOMING_STATUS_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={urgencyFilter}
+              onChange={(e) => {
+                setUrgencyFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Lọc theo độ khẩn"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-primary transition-colors focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="">Tất cả độ khẩn</option>
+              {Object.entries(URGENCY_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-40">
+                <DateInputVN
+                  value={fromDate}
+                  onChange={(val) => {
+                    setFromDate(val);
+                    setPage(1);
+                  }}
+                  placeholder="Từ dd/mm/yyyy"
+                  ariaLabel="Lọc từ ngày nhận"
+                  className="rounded-xl border-slate-200 py-2 text-xs"
+                />
+              </div>
+              <span className="text-xs text-slate-400">–</span>
+              <div className="w-40">
+                <DateInputVN
+                  value={toDate}
+                  onChange={(val) => {
+                    setToDate(val);
+                    setPage(1);
+                  }}
+                  placeholder="Đến dd/mm/yyyy"
+                  ariaLabel="Lọc đến ngày nhận"
+                  className="rounded-xl border-slate-200 py-2 text-xs"
+                />
+              </div>
             </div>
-            <span className="text-xs text-slate-400">–</span>
-            <div className="w-44">
-              <DateInputVN
-                value={toDate}
-                onChange={(val) => {
-                  setToDate(val);
-                  setPage(1);
-                }}
-                placeholder="Đến dd/mm/yyyy"
-                ariaLabel="Lọc đến ngày nhận"
-                className="py-2 text-xs"
-              />
-            </div>
-            {fromDate || toDate ? (
+
+            {hasActiveFilters ? (
               <button
                 type="button"
-                onClick={() => {
-                  setFromDate("");
-                  setToDate("");
-                  setPage(1);
-                }}
-                className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-ink-muted transition-colors hover:bg-slate-100 hover:text-ink-primary"
               >
-                Xóa ngày
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Xóa lọc</span>
               </button>
             ) : null}
           </div>
-        </div>
 
-        {canRegister ? (
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-navy-hover"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Tiếp nhận công văn đến</span>
-          </button>
-        ) : null}
+          {canRegister ? (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy-hover"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tiếp nhận công văn đến</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-10 text-center text-sm text-ink-muted shadow-xs">
           Đang tải danh sách công văn đến...
         </div>
       ) : items.length === 0 ? (
@@ -331,91 +358,126 @@ export function IncomingDocsWorkspace({
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+              <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold tracking-wider text-ink-muted uppercase">
                 <tr>
-                  <th className="px-3 py-3">Số đến</th>
-                  <th className="px-3 py-3">Số ký hiệu & Cơ quan</th>
-                  <th className="px-3 py-3">Trích yếu</th>
-                  <th className="px-3 py-3">Độ khẩn / Mật</th>
-                  <th className="px-3 py-3">Hạn nguồn</th>
-                  <th className="px-3 py-3">Trạng thái</th>
-                  <th className="px-3 py-3 text-right">Thao tác</th>
+                  <th className="px-4 py-3.5">Số đến</th>
+                  <th className="px-4 py-3.5">Số ký hiệu & Cơ quan</th>
+                  <th className="px-4 py-3.5">Trích yếu nội dung</th>
+                  <th className="px-4 py-3.5">Độ khẩn / Mật</th>
+                  <th className="px-4 py-3.5">Hạn nguồn</th>
+                  <th className="px-4 py-3.5">Trạng thái</th>
+                  <th className="px-4 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {items.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-slate-50/70">
-                    <td className="px-3 py-3 font-semibold text-brand-navy whitespace-nowrap">
-                      {doc.incoming_number
-                        ? formatDocSequence(doc.incoming_number)
-                        : "Hàng đợi"}
-                    </td>
-                    <td className="px-3 py-3">
-                      <p className="font-semibold text-slate-900">
-                        {doc.official_symbol || "Chưa có ký hiệu"}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {doc.issuing_agency}
-                      </p>
-                    </td>
-                    <td className="max-w-md px-3 py-3">
-                      <p className="line-clamp-2 font-medium text-slate-900">
-                        {doc.summary}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        {doc.primary_file ? (
-                          <span className="inline-flex items-center gap-1 text-brand-sky">
-                            <FileText className="h-3.5 w-3.5" />
-                            <span>{doc.primary_file.original_filename}</span>
-                          </span>
-                        ) : null}
-                        {doc.missing_appendix_flag ? (
-                          <StatusBadge label="Thiếu phụ lục" tone="amber" />
-                        ) : null}
-                        {doc.duplicate_suspected_of_id ? (
-                          <StatusBadge label="Đã xử lý nghi trùng" tone="slate" />
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <div className="flex flex-col gap-1">
+                {items.map((doc) => {
+                  const isUrgentRow =
+                    doc.urgency_level !== URGENCY_LEVELS.THUONG &&
+                    ![
+                      INCOMING_STATUSES.HOAN_THANH,
+                      INCOMING_STATUSES.CHI_DE_BIET_KET_THUC,
+                    ].includes(doc.workflow_status as never);
+
+                  return (
+                    <tr
+                      key={doc.id}
+                      className={`transition-colors hover:bg-blue-50/35 ${
+                        isUrgentRow ? "bg-red-50/25" : ""
+                      }`}
+                    >
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-lg px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                            doc.incoming_number
+                              ? "bg-blue-50 text-brand-navy"
+                              : "bg-slate-100 text-ink-muted"
+                          }`}
+                        >
+                          {doc.incoming_number
+                            ? formatDocSequence(doc.incoming_number)
+                            : "Hàng đợi"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-top">
+                        <p className="font-semibold text-ink-primary">
+                          {doc.official_symbol || "Chưa có ký hiệu"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          {doc.issuing_agency}
+                        </p>
+                      </td>
+                      <td className="max-w-md px-4 py-3.5 align-top">
+                        <Link
+                          href={`/cong-van-den/${doc.id}`}
+                          title={doc.summary}
+                          className="line-clamp-2 font-medium text-ink-primary transition-colors hover:text-brand-navy hover:underline"
+                        >
+                          {doc.summary}
+                        </Link>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                          {doc.primary_file ? (
+                            <span
+                              title={doc.primary_file.original_filename}
+                              className="inline-flex max-w-[240px] items-center gap-1 truncate text-brand-sky"
+                            >
+                              <FileText className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {doc.primary_file.original_filename}
+                              </span>
+                            </span>
+                          ) : null}
+                          {doc.missing_appendix_flag ? (
+                            <StatusBadge label="Thiếu phụ lục" tone="amber" />
+                          ) : null}
+                          {doc.duplicate_suspected_of_id ? (
+                            <StatusBadge
+                              label="Đã xử lý nghi trùng"
+                              tone="slate"
+                            />
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge
+                            label={URGENCY_LABELS[doc.urgency_level]}
+                            tone={URGENCY_TONES[doc.urgency_level]}
+                          />
+                          {doc.confidentiality_level !==
+                          CONFIDENTIALITY_LEVELS.THUONG ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-crimson">
+                              <Lock className="h-3.5 w-3.5" />
+                              <span>Khóa AI (Mật)</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top text-xs text-ink-muted whitespace-nowrap tabular-nums">
+                        {doc.source_deadline_date
+                          ? formatDateVN(doc.source_deadline_date)
+                          : doc.source_deadline_text || "Chưa nêu hạn"}
+                      </td>
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
                         <StatusBadge
-                          label={URGENCY_LABELS[doc.urgency_level]}
-                          tone={URGENCY_TONES[doc.urgency_level]}
+                          label={INCOMING_STATUS_LABELS[doc.workflow_status]}
+                          tone={INCOMING_STATUS_TONES[doc.workflow_status]}
                         />
-                        {doc.confidentiality_level !==
-                        CONFIDENTIALITY_LEVELS.THUONG ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-crimson">
-                            <Lock className="h-3.5 w-3.5" />
-                            <span>Khóa AI (Mật)</span>
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-xs text-slate-600 whitespace-nowrap">
-                      {doc.source_deadline_date
-                        ? formatDateVN(doc.source_deadline_date)
-                        : doc.source_deadline_text || "Chưa nêu hạn"}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <StatusBadge
-                        label={INCOMING_STATUS_LABELS[doc.workflow_status]}
-                        tone={INCOMING_STATUS_TONES[doc.workflow_status]}
-                      />
-                    </td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap">
-                      <Link
-                        href={`/cong-van-den/${doc.id}`}
-                        className="inline-flex items-center rounded-lg border border-brand-navy/30 px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-brand-navy hover:text-white"
-                      >
-                        Mở rà soát
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
+                        <Link
+                          href={`/cong-van-den/${doc.id}`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-brand-navy/25 bg-white px-3 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-navy hover:bg-brand-navy hover:text-white"
+                        >
+                          <span>Mở rà soát</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

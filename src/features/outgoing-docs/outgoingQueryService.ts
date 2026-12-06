@@ -23,9 +23,17 @@ export interface OutgoingPaginationMeta {
   totalPages: number;
 }
 
+export interface OutgoingStats {
+  total: number;
+  draftOrReturned: number;
+  waitingReviewOrApprove: number;
+  issued: number;
+}
+
 export interface OutgoingListPagePayload {
   documents: OutgoingDocument[];
   pagination: OutgoingPaginationMeta;
+  stats: OutgoingStats;
 }
 
 export async function fetchOutgoingDocsPage(
@@ -49,11 +57,15 @@ export async function fetchOutgoingDocsPage(
     .select("*", { count: "exact" })
     .order("updated_at", { ascending: false });
 
+  let statsQuery = admin
+    .from("outgoing_documents")
+    .select("workflow_status");
+
   if (!canAccessSchoolWideDocs(ctx)) {
     const uid = ctx.user.id;
-    query = query.or(
-      `created_by.eq.${uid},content_reviewer_id.eq.${uid},format_reviewer_id.eq.${uid},approver_id.eq.${uid}`
-    );
+    const scopeOr = `created_by.eq.${uid},content_reviewer_id.eq.${uid},format_reviewer_id.eq.${uid},approver_id.eq.${uid}`;
+    query = query.or(scopeOr);
+    statsQuery = statsQuery.or(scopeOr);
   }
 
   if (awaitingApproval) {
@@ -86,10 +98,34 @@ export async function fetchOutgoingDocsPage(
     query = query.limit(120);
   }
 
-  const { data: rawDocs, count, error } = await query;
+  const [{ data: rawDocs, count, error }, { data: allStatuses }] =
+    await Promise.all([query, statsQuery]);
   if (error) {
     throw new Error(`Không tải được danh sách công văn đi: ${error.message}`);
   }
+
+  const statusRows = (allStatuses ?? []) as Array<{ workflow_status: string }>;
+  const stats: OutgoingStats = {
+    total: statusRows.length,
+    draftOrReturned: statusRows.filter(
+      (r) =>
+        r.workflow_status === OUTGOING_STATUSES.NHAP ||
+        r.workflow_status === OUTGOING_STATUSES.TRA_LAI
+    ).length,
+    waitingReviewOrApprove: statusRows.filter(
+      (r) =>
+        r.workflow_status === OUTGOING_STATUSES.CHO_RA_SOAT ||
+        r.workflow_status === OUTGOING_STATUSES.CHO_DUYET ||
+        r.workflow_status === OUTGOING_STATUSES.DA_DUYET_BAN_THAO ||
+        r.workflow_status === OUTGOING_STATUSES.DA_KY
+    ).length,
+    issued: statusRows.filter(
+      (r) =>
+        r.workflow_status === OUTGOING_STATUSES.DA_CAP_SO ||
+        r.workflow_status === OUTGOING_STATUSES.DA_PHAT_HANH ||
+        r.workflow_status === OUTGOING_STATUSES.DA_LUU
+    ).length,
+  };
 
   const hydrated = await hydrateOutgoingDocuments(
     admin,
@@ -111,6 +147,7 @@ export async function fetchOutgoingDocsPage(
       totalItems,
       totalPages,
     },
+    stats,
   };
 }
 
