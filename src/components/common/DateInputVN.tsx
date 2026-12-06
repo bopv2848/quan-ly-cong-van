@@ -132,7 +132,7 @@ export function DateInputVN({
         disabled={disabled}
         aria-label="Mở lịch chọn ngày"
         onClick={handleOpenPicker}
-        className="absolute right-2 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-brand-navy disabled:pointer-events-none disabled:opacity-40"
+        className="absolute right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-brand-navy disabled:pointer-events-none disabled:opacity-40"
       >
         <Calendar className="h-4 w-4" />
       </button>

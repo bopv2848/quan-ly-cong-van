@@ -105,11 +105,11 @@ export function IncomingExtractionPanel({
   const progressPercent = estimateProgressPercent(elapsedSeconds);
 
   return (
-    <section className="rounded-xl border border-sky-200 bg-sky-50/40 p-5 shadow-xs">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section className="rounded-2xl border border-blue-200/80 bg-blue-50/35 p-5 shadow-xs">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Bot className="h-4 w-4 text-brand-sky" />
-          <h2 className="text-sm font-bold text-brand-navy">
+          <h2 className="text-sm font-bold text-ink-primary">
             2. Trợ lý AI & Trích xuất dẫn chiếu (Tách biệt với dữ liệu gốc)
           </h2>
         </div>
@@ -118,7 +118,7 @@ export function IncomingExtractionPanel({
             type="button"
             disabled={runningAi || Boolean(aiBlockedBanner)}
             onClick={() => onRunExtraction("AUTO")}
-            className="inline-flex items-center gap-1 rounded-lg bg-brand-sky px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-sky px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-50"
           >
             {runningAi && aiRunMode === "AUTO" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -135,7 +135,7 @@ export function IncomingExtractionPanel({
             type="button"
             disabled={runningAi || Boolean(aiBlockedBanner)}
             onClick={() => onRunExtraction("MOCK")}
-            className="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50 disabled:opacity-50"
+            className="rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:bg-blue-50 disabled:opacity-50"
           >
             Mock AI
           </button>

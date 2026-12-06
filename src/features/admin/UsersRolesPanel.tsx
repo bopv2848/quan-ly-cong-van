@@ -132,13 +132,16 @@ export function UsersRolesPanel({
     }
   }
 
+  const fieldClass =
+    "rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100";
+
   return (
     <div className="space-y-6">
       <form
         onSubmit={handleCreateUser}
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
       >
-        <h2 className="text-base font-bold text-brand-navy">
+        <h2 className="text-base font-bold text-ink-primary">
           Tạo tài khoản cá nhân mới
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -148,7 +151,7 @@ export function UsersRolesPanel({
             placeholder="Họ và tên"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className={fieldClass}
           />
           <input
             type="email"
@@ -156,7 +159,7 @@ export function UsersRolesPanel({
             placeholder="Email đăng nhập"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className={fieldClass}
           />
           <div className="relative">
             <input
@@ -167,7 +170,7 @@ export function UsersRolesPanel({
               placeholder="Mật khẩu (>= 8 ký tự)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 py-2 pr-10 pl-3 text-sm focus:border-brand-navy focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pr-10 pl-3 text-sm text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
             <button
               type="button"
@@ -175,7 +178,7 @@ export function UsersRolesPanel({
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
               aria-pressed={showPassword}
               title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none focus-visible:text-brand-navy"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-ink-primary focus:outline-none focus-visible:text-brand-navy"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -189,12 +192,12 @@ export function UsersRolesPanel({
             placeholder="Chức danh (vd: Tổ trưởng Toán - Tin)"
             value={positionTitle}
             onChange={(e) => setPositionTitle(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className={fieldClass}
           />
           <select
             value={roleCode}
             onChange={(e) => setRoleCode(e.target.value as RoleCode)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             {Object.entries(ROLE_LABELS).map(([code, label]) => (
               <option key={code} value={code}>
@@ -205,7 +208,7 @@ export function UsersRolesPanel({
           <select
             value={departmentId}
             onChange={(e) => setDepartmentId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="">— Không gắn bộ phận cụ thể —</option>
             {departments.map((d) => (
@@ -217,11 +220,12 @@ export function UsersRolesPanel({
         </div>
 
         {roleCode === ROLE_CODES.ADMIN_KY_THUAT ? (
-          <label className="mt-3 flex items-center gap-2 text-xs text-amber-800">
+          <label className="mt-3 flex items-center gap-2 text-xs font-medium text-amber-800">
             <input
               type="checkbox"
               checked={canViewBusinessDocs}
               onChange={(e) => setCanViewBusinessDocs(e.target.checked)}
+              className="accent-brand-navy"
             />
             <span>
               Cấp thêm quyền xem nội dung công văn nghiệp vụ (mặc định tắt để bảo mật)
@@ -233,28 +237,28 @@ export function UsersRolesPanel({
           <button
             type="submit"
             disabled={creating}
-            className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white hover:bg-brand-navy-hover disabled:opacity-50"
+            className="rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy-hover disabled:opacity-50"
           >
             {creating ? "Đang tạo..." : "Tạo tài khoản"}
           </button>
         </div>
       </form>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="mb-4 text-base font-bold text-brand-navy">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <h2 className="mb-4 text-base font-bold text-ink-primary">
           Danh sách người dùng & Đa vai trò ({users.length})
         </h2>
         <div className="space-y-3">
           {users.map((u) => (
             <div
               key={u.id}
-              className="rounded-lg border border-slate-200 p-4"
+              className="rounded-xl border border-slate-200/90 bg-slate-50/35 p-4 transition-colors hover:border-slate-300"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 font-bold text-ink-primary">
                     <span>{u.full_name}</span>
-                    <span className="text-xs font-normal text-slate-500">
+                    <span className="text-xs font-normal text-ink-muted">
                       ({u.email})
                     </span>
                     {u.must_change_password ? (
@@ -262,7 +266,9 @@ export function UsersRolesPanel({
                     ) : null}
                   </p>
                   {u.position_title ? (
-                    <p className="text-xs text-slate-600">{u.position_title}</p>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {u.position_title}
+                    </p>
                   ) : null}
                 </div>
                 <button
@@ -270,7 +276,7 @@ export function UsersRolesPanel({
                   onClick={() =>
                     setAddingForUserId(addingForUserId === u.id ? null : u.id)
                   }
-                  className="rounded border border-brand-navy/30 px-2.5 py-1 text-xs font-medium text-brand-navy hover:bg-brand-navy/5"
+                  className="rounded-xl border border-brand-navy/25 bg-white px-3 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-navy hover:bg-brand-navy hover:text-white"
                 >
                   + Gán vai trò
                 </button>
@@ -280,7 +286,7 @@ export function UsersRolesPanel({
                 {u.roles.map((r) => (
                   <span
                     key={r.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs"
                   >
                     <StatusBadge
                       label={ROLE_LABELS[r.role_code]}
@@ -292,7 +298,9 @@ export function UsersRolesPanel({
                       }
                     />
                     {r.department ? (
-                      <span className="text-slate-700">{r.department.name}</span>
+                      <span className="text-ink-primary">
+                        {r.department.name}
+                      </span>
                     ) : null}
                     <button
                       type="button"
@@ -307,11 +315,11 @@ export function UsersRolesPanel({
               </div>
 
               {addingForUserId === u.id ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
                   <select
                     value={extraRole}
                     onChange={(e) => setExtraRole(e.target.value as RoleCode)}
-                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-ink-primary"
                   >
                     {Object.entries(ROLE_LABELS).map(([code, label]) => (
                       <option key={code} value={code}>
@@ -322,7 +330,7 @@ export function UsersRolesPanel({
                   <select
                     value={extraDeptId}
                     onChange={(e) => setExtraDeptId(e.target.value)}
-                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-ink-primary"
                   >
                     <option value="">— Bộ phận (nếu có) —</option>
                     {departments.map((d) => (
@@ -334,7 +342,7 @@ export function UsersRolesPanel({
                   <button
                     type="button"
                     onClick={() => handleAddRole(u.id)}
-                    className="rounded bg-brand-emerald px-3 py-1 text-xs font-medium text-white"
+                    className="rounded-xl bg-brand-emerald px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                   >
                     Lưu vai trò
                   </button>

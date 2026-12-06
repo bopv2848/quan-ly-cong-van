@@ -113,9 +113,9 @@ export function DelegationsPanel({
     <div className="space-y-6">
       <form
         onSubmit={handleCreate}
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
       >
-        <h2 className="text-base font-bold text-brand-navy">
+        <h2 className="text-base font-bold text-ink-primary">
           Cấp ủy quyền duyệt / ký thay có thời hạn
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -123,7 +123,7 @@ export function DelegationsPanel({
             required
             value={granteeId}
             onChange={(e) => setGranteeId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="">— Chọn Phó Hiệu trưởng / Người nhận —</option>
             {users.map((u) => (
@@ -136,7 +136,7 @@ export function DelegationsPanel({
           <select
             value={scopeType}
             onChange={(e) => setScopeType(e.target.value as DelegationScope)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             {Object.entries(DELEGATION_SCOPE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
@@ -151,7 +151,7 @@ export function DelegationsPanel({
             placeholder="Số văn bản phân công (vd: 12/QĐ-THCSTH)"
             value={basisDoc}
             onChange={(e) => setBasisDoc(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-ink-primary focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
 
           <input
@@ -159,11 +159,11 @@ export function DelegationsPanel({
             placeholder="Phạm vi lĩnh vực (vd: Chuyên môn)"
             value={domainFilter}
             onChange={(e) => setDomainFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-ink-primary focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
 
           <div>
-            <label className="mb-1 block text-xs text-slate-600">
+            <label className="mb-1 block text-xs font-semibold text-ink-muted">
               Hiệu lực từ *
             </label>
             <div className="grid grid-cols-[1fr_92px] gap-2">
@@ -172,19 +172,20 @@ export function DelegationsPanel({
                 value={validFromDate}
                 onChange={setValidFromDate}
                 ariaLabel="Ngày bắt đầu hiệu lực"
+                className="rounded-xl border-slate-200"
               />
               <input
                 type="time"
                 required
                 value={validFromTime}
                 onChange={(e) => setValidFromTime(e.target.value)}
-                className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm text-ink-primary"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-slate-600">
+            <label className="mb-1 block text-xs font-semibold text-ink-muted">
               Hiệu lực đến *
             </label>
             <div className="grid grid-cols-[1fr_92px] gap-2">
@@ -193,13 +194,14 @@ export function DelegationsPanel({
                 value={validUntilDate}
                 onChange={setValidUntilDate}
                 ariaLabel="Ngày kết thúc hiệu lực"
+                className="rounded-xl border-slate-200"
               />
               <input
                 type="time"
                 required
                 value={validUntilTime}
                 onChange={(e) => setValidUntilTime(e.target.value)}
-                className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm text-ink-primary"
               />
             </div>
           </div>
@@ -209,15 +211,15 @@ export function DelegationsPanel({
           <button
             type="submit"
             disabled={creating}
-            className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white hover:bg-brand-navy-hover disabled:opacity-50"
+            className="rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy-hover disabled:opacity-50"
           >
             {creating ? "Đang lưu..." : "Cấp ủy quyền"}
           </button>
         </div>
       </form>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="mb-4 text-base font-bold text-brand-navy">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <h2 className="mb-4 text-base font-bold text-ink-primary">
           Danh sách ủy quyền ({delegations.length})
         </h2>
         <div className="space-y-3">
@@ -237,11 +239,17 @@ export function DelegationsPanel({
             return (
               <div
                 key={d.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 ${
+                  d.is_revoked
+                    ? "border-red-200 border-l-4 border-l-brand-crimson"
+                    : isExpired
+                      ? "border-slate-200 border-l-4 border-l-slate-300"
+                      : "border-emerald-200 border-l-4 border-l-brand-emerald"
+                }`}
               >
                 <div className="space-y-1 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-bold text-ink-primary">
                       {d.grantee?.full_name ?? "Người nhận"}
                     </span>
                     <StatusBadge label={statusText} tone={tone} />
@@ -250,9 +258,12 @@ export function DelegationsPanel({
                       tone="sky"
                     />
                   </div>
-                  <p className="text-xs text-slate-600">
-                    Căn cứ: <strong>{d.basis_document_number}</strong> • Từ{" "}
-                    {formatDateTimeVN(d.valid_from)} đến{" "}
+                  <p className="text-xs text-ink-muted">
+                    Căn cứ:{" "}
+                    <strong className="text-ink-primary">
+                      {d.basis_document_number}
+                    </strong>{" "}
+                    • Từ {formatDateTimeVN(d.valid_from)} đến{" "}
                     {formatDateTimeVN(d.valid_until)}
                     {d.domain_filter ? ` • Lĩnh vực: ${d.domain_filter}` : ""}
                   </p>
@@ -261,7 +272,7 @@ export function DelegationsPanel({
                 <button
                   type="button"
                   onClick={() => setRevokeTarget(d)}
-                  className="rounded border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-primary transition-colors hover:bg-slate-50"
                 >
                   {d.is_revoked ? "Khôi phục" : "Thu hồi"}
                 </button>

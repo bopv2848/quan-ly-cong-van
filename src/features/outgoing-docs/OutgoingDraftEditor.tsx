@@ -153,13 +153,16 @@ export function OutgoingDraftEditor({
     }
   }
 
+  const fieldClass =
+    "w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm text-ink-primary transition-colors focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100/80 disabled:text-ink-muted";
+
   return (
     <form
       onSubmit={handleSave}
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-xs"
+      className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 text-sm shadow-xs"
     >
       {isApprovedVersion && !isReadOnly ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 text-xs text-amber-950">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <div>
             <p className="font-bold">
@@ -176,7 +179,7 @@ export function OutgoingDraftEditor({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">
             Cơ quan chủ quản
           </label>
           <input
@@ -186,11 +189,11 @@ export function OutgoingDraftEditor({
             onChange={(e) =>
               setContent((c) => ({ ...c, governing_body: e.target.value }))
             }
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+            className={fieldClass}
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">
             Đơn vị ban hành
           </label>
           <input
@@ -200,14 +203,14 @@ export function OutgoingDraftEditor({
             onChange={(e) =>
               setContent((c) => ({ ...c, school_name: e.target.value }))
             }
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+            className={fieldClass}
           />
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">
             Địa danh ban hành
           </label>
           <input
@@ -217,18 +220,18 @@ export function OutgoingDraftEditor({
             onChange={(e) =>
               setContent((c) => ({ ...c, locality_name: e.target.value }))
             }
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+            className={fieldClass}
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">
             Luồng ký & phát hành
           </label>
           <select
             disabled={isReadOnly}
             value={deliveryMode}
             onChange={(e) => setDeliveryMode(e.target.value as DeliveryMode)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-ink-primary focus:border-brand-sky focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100/80"
           >
             {Object.entries(DELIVERY_MODE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
@@ -240,7 +243,7 @@ export function OutgoingDraftEditor({
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-xs font-semibold text-ink-muted">
           Trích yếu hồ sơ *
         </label>
         <input
@@ -248,12 +251,12 @@ export function OutgoingDraftEditor({
           disabled={isReadOnly}
           value={titleSummary}
           onChange={(e) => setTitleSummary(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-xs font-semibold text-ink-muted">
           Dòng trích yếu / tên văn bản trên bản in (Công văn phải bắt đầu bằng &ldquo;V/v &rdquo;)
         </label>
         <input
@@ -263,12 +266,12 @@ export function OutgoingDraftEditor({
           onChange={(e) =>
             setContent((c) => ({ ...c, doc_title: e.target.value }))
           }
-          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-xs font-semibold text-ink-muted">
           Kính gửi (bắt buộc với Công văn, Báo cáo, Tờ trình)
         </label>
         <input
@@ -278,12 +281,12 @@ export function OutgoingDraftEditor({
           onChange={(e) =>
             setContent((c) => ({ ...c, kinh_gui: e.target.value }))
           }
-          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-xs font-semibold text-ink-muted">
           Căn cứ pháp lý (mỗi căn cứ 1 dòng — bắt buộc với Quyết định)
         </label>
         <textarea
@@ -293,12 +296,12 @@ export function OutgoingDraftEditor({
           onChange={(e) =>
             setContent((c) => ({ ...c, legal_bases: e.target.value }))
           }
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-xs font-semibold text-ink-muted">
           Nội dung chính văn bản (cách nhau bằng 1 dòng trống để xuống đoạn chuẩn NĐ 30)
         </label>
         <textarea
@@ -306,13 +309,13 @@ export function OutgoingDraftEditor({
           disabled={isReadOnly}
           value={bodyText}
           onChange={(e) => setBodyText(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+          className={fieldClass}
         />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">
             Chức danh người ký (hỗ trợ xuống dòng khi KT.)
           </label>
           <textarea
@@ -323,11 +326,11 @@ export function OutgoingDraftEditor({
               setContent((c) => ({ ...c, signer_title: e.target.value }))
             }
             placeholder="HIỆU TRƯỞNG"
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+            className={fieldClass}
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">
             Họ tên người ký *
           </label>
           <input
@@ -338,13 +341,13 @@ export function OutgoingDraftEditor({
               setContent((c) => ({ ...c, signer_name: e.target.value }))
             }
             placeholder="Nguyễn Văn A"
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+            className={fieldClass}
           />
         </div>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-xs font-semibold text-ink-muted">
           Nơi nhận (mỗi dòng 1 nơi nhận)
         </label>
         <textarea
@@ -352,19 +355,19 @@ export function OutgoingDraftEditor({
           disabled={isReadOnly}
           value={recipientsText}
           onChange={(e) => setRecipientsText(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+          className={fieldClass}
         />
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-        <p className="mb-2 font-bold text-slate-700">
+      <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs">
+        <p className="mb-2 font-bold text-ink-primary">
           Tệp dự thảo đính kèm & Phụ lục của phiên bản v{version.version_number}:
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {!isReadOnly ? (
             <>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
-                <UploadCloud className="h-3.5 w-3.5" />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-ink-primary transition-colors hover:bg-slate-100">
+                <UploadCloud className="h-3.5 w-3.5 text-brand-navy" />
                 <span>{uploading ? "Đang tải..." : "Thay tệp dự thảo"}</span>
                 <input
                   type="file"
@@ -373,8 +376,8 @@ export function OutgoingDraftEditor({
                   onChange={(e) => void handleUploadFile(e, "DRAFT")}
                 />
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
-                <Paperclip className="h-3.5 w-3.5" />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-ink-primary transition-colors hover:bg-slate-100">
+                <Paperclip className="h-3.5 w-3.5 text-brand-navy" />
                 <span>Thêm phụ lục</span>
                 <input
                   type="file"
@@ -385,7 +388,7 @@ export function OutgoingDraftEditor({
               </label>
             </>
           ) : null}
-          <span className="text-slate-600">
+          <span className="text-ink-muted">
             Tệp dự thảo:{" "}
             {files.find((f) => f.id === draftFileId)?.original_filename ??
               "Soạn trực tiếp trên hệ thống"}{" "}
@@ -399,7 +402,7 @@ export function OutgoingDraftEditor({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-5 py-2 text-xs font-semibold text-white hover:bg-brand-navy-hover disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-navy px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy-hover disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
             <span>

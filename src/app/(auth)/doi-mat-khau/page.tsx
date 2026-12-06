@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AuthPageShell } from "@/features/auth/AuthPageShell";
 import {
   UpdatePasswordForm,
   type PasswordUpdateMode,
@@ -49,8 +50,8 @@ export default async function UpdatePasswordPage({
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+    <AuthPageShell>
       <UpdatePasswordForm mode={mode} userEmail={user.email ?? ""} />
-    </main>
+    </AuthPageShell>
   );
 }

@@ -115,9 +115,11 @@ export function UpdatePasswordForm({
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
+    <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-7 shadow-xl shadow-slate-900/5 sm:p-8">
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand-navy via-brand-sky to-brand-navy" />
+
       <div className="mb-5 flex flex-col items-center text-center">
-        <div className="mb-3 h-20 w-20 overflow-hidden rounded-full drop-shadow-sm">
+        <div className="mb-3 h-20 w-20 overflow-hidden rounded-full bg-white p-1.5 shadow-sm ring-4 ring-blue-50">
           <Image
             src="/images/logo-thcs-tan-hai.png"
             alt="Logo Trường THCS Tân Hải"
@@ -127,17 +129,19 @@ export function UpdatePasswordForm({
             className="h-full w-full object-contain"
           />
         </div>
-        <h1 className="text-xl font-bold text-brand-navy">{copy.title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{copy.subtitle}</p>
+        <h1 className="text-xl font-bold tracking-tight text-brand-navy">
+          {copy.title}
+        </h1>
+        <p className="mt-1 text-sm text-ink-muted">{copy.subtitle}</p>
         {userEmail ? (
-          <p className="mt-1.5 rounded-full bg-slate-100 px-3 py-0.5 text-xs font-medium text-slate-700">
+          <p className="mt-2 rounded-full border border-blue-100 bg-blue-50/70 px-3 py-0.5 text-xs font-semibold text-brand-navy">
             {userEmail}
           </p>
         ) : null}
       </div>
 
       {copy.notice ? (
-        <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs leading-relaxed text-amber-900">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-brand-amber" />
           <span>{copy.notice}</span>
         </div>
@@ -147,12 +151,12 @@ export function UpdatePasswordForm({
         <div>
           <label
             htmlFor="new-password"
-            className="mb-1.5 block text-sm font-medium text-slate-700"
+            className="mb-1.5 block text-sm font-semibold text-ink-primary"
           >
             Mật khẩu mới
           </label>
           <div className="relative">
-            <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="new-password"
               type={showNew ? "text" : "password"}
@@ -161,7 +165,7 @@ export function UpdatePasswordForm({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Tối thiểu 8 ký tự (gồm chữ và số)"
-              className="w-full rounded-lg border border-slate-300 py-2 pr-10 pl-9 text-sm focus:border-brand-navy focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pr-11 pl-10 text-sm text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
             <button
               type="button"
@@ -169,7 +173,7 @@ export function UpdatePasswordForm({
               aria-label={showNew ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
               aria-pressed={showNew}
               title={showNew ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none focus-visible:text-brand-navy"
+              className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition-colors hover:text-ink-primary focus:outline-none focus-visible:text-brand-navy"
             >
               {showNew ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -183,12 +187,12 @@ export function UpdatePasswordForm({
         <div>
           <label
             htmlFor="confirm-password"
-            className="mb-1.5 block text-sm font-medium text-slate-700"
+            className="mb-1.5 block text-sm font-semibold text-ink-primary"
           >
             Xác nhận mật khẩu mới
           </label>
           <div className="relative">
-            <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="confirm-password"
               type={showConfirm ? "text" : "password"}
@@ -197,7 +201,7 @@ export function UpdatePasswordForm({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Nhập lại mật khẩu mới"
-              className="w-full rounded-lg border border-slate-300 py-2 pr-10 pl-9 text-sm focus:border-brand-navy focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pr-11 pl-10 text-sm text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-sky focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
             <button
               type="button"
@@ -207,7 +211,7 @@ export function UpdatePasswordForm({
               }
               aria-pressed={showConfirm}
               title={showConfirm ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none focus-visible:text-brand-navy"
+              className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition-colors hover:text-ink-primary focus:outline-none focus-visible:text-brand-navy"
             >
               {showConfirm ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -218,11 +222,11 @@ export function UpdatePasswordForm({
           </div>
         </div>
 
-        <ul className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+        <ul className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs">
           <li
             className={cn(
               "flex items-center gap-2",
-              hasMinLength ? "text-brand-emerald font-medium" : "text-slate-500"
+              hasMinLength ? "font-semibold text-brand-emerald" : "text-ink-muted"
             )}
           >
             <Check className="h-3.5 w-3.5 shrink-0" />
@@ -232,8 +236,8 @@ export function UpdatePasswordForm({
             className={cn(
               "flex items-center gap-2",
               hasLetterAndDigit
-                ? "text-brand-emerald font-medium"
-                : "text-slate-500"
+                ? "font-semibold text-brand-emerald"
+                : "text-ink-muted"
             )}
           >
             <Check className="h-3.5 w-3.5 shrink-0" />
@@ -243,8 +247,8 @@ export function UpdatePasswordForm({
             className={cn(
               "flex items-center gap-2",
               passwordsMatch
-                ? "text-brand-emerald font-medium"
-                : "text-slate-500"
+                ? "font-semibold text-brand-emerald"
+                : "text-ink-muted"
             )}
           >
             <Check className="h-3.5 w-3.5 shrink-0" />
@@ -255,19 +259,19 @@ export function UpdatePasswordForm({
         <button
           type="submit"
           disabled={loading || !canSubmit}
-          className="w-full rounded-lg bg-brand-navy py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-navy-hover disabled:opacity-50"
+          className="w-full rounded-xl bg-brand-navy py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-navy-hover disabled:opacity-50"
         >
           {loading ? "Đang lưu mật khẩu..." : "Lưu mật khẩu mới"}
         </button>
       </form>
 
-      <div className="mt-4 text-center">
+      <div className="mt-5 text-center">
         {mode === "first-login" ? (
           <button
             type="button"
             onClick={handleSignOut}
             disabled={signingOut}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-brand-crimson disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted transition-colors hover:text-brand-crimson disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>{signingOut ? "Đang thoát..." : "Đăng xuất tài khoản"}</span>
@@ -275,7 +279,7 @@ export function UpdatePasswordForm({
         ) : (
           <Link
             href={mode === "voluntary" ? "/tong-quan" : "/dang-nhap"}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-brand-navy hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted transition-colors hover:text-brand-navy hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>

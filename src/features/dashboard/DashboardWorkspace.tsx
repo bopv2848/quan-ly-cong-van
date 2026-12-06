@@ -308,13 +308,13 @@ export function DashboardWorkspace({
           aria-label="Công văn và đầu việc ưu tiên"
           className="grid gap-5 lg:grid-cols-2"
         >
-          <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand-sky">
+          <div className="flex min-w-0 flex-col rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-brand-sky">
                   <Inbox className="h-4 w-4" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-sm font-bold text-brand-navy uppercase">
                     Công văn đến cần lưu ý
                   </h2>
@@ -325,7 +325,7 @@ export function DashboardWorkspace({
               </div>
               <Link
                 href="/cong-van-den"
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-sky transition-colors hover:bg-blue-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-brand-sky transition-colors hover:bg-blue-50"
               >
                 <span>Xem tất cả</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -413,13 +413,13 @@ export function DashboardWorkspace({
             )}
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-navy/10 text-brand-navy">
+          <div className="flex min-w-0 flex-col rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-navy/10 text-brand-navy">
                   <CheckSquare className="h-4 w-4" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-sm font-bold text-brand-navy uppercase">
                     Đầu việc theo hạn xử lý
                   </h2>
@@ -430,7 +430,7 @@ export function DashboardWorkspace({
               </div>
               <Link
                 href="/viec-duoc-giao"
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-sky transition-colors hover:bg-blue-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-brand-sky transition-colors hover:bg-blue-50"
               >
                 <span>Xem tất cả</span>
                 <ArrowRight className="h-3.5 w-3.5" />

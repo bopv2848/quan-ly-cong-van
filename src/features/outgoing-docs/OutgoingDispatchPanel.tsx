@@ -124,7 +124,7 @@ export function OutgoingDispatchPanel({
 
   if (!isApprovedCurrent) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
+      <div className="rounded-2xl border border-amber-200 border-l-4 border-l-brand-amber bg-amber-50/70 p-5 text-sm text-amber-950 shadow-xs">
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
@@ -151,15 +151,15 @@ export function OutgoingDispatchPanel({
 
   return (
     <div className="space-y-4 text-sm">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
           <div>
-            <h3 className="font-bold text-brand-navy">
+            <h3 className="font-bold text-ink-primary">
               Quy trình Ký – Cấp số – Đóng dấu – Phát hành (v{version.version_number})
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-muted">
               Luồng:{" "}
-              <strong>
+              <strong className="text-ink-primary">
                 {doc.delivery_mode === DELIVERY_MODES.GIAY
                   ? "Bản giấy (Ký tay -> Cấp số -> Đóng dấu -> Gửi)"
                   : "Bản điện tử (Đối chiếu ký số -> Cấp số -> Phát hành)"}
@@ -171,9 +171,9 @@ export function OutgoingDispatchPanel({
           ) : null}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
-            <UploadCloud className="h-3.5 w-3.5" />
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-ink-primary transition-colors hover:bg-slate-100">
+            <UploadCloud className="h-3.5 w-3.5 text-brand-navy" />
             <span>
               {uploading ? "Đang tải..." : "Đính kèm tệp scan/ký số/bằng chứng gửi"}
             </span>
@@ -184,7 +184,7 @@ export function OutgoingDispatchPanel({
               onChange={(e) => void uploadEvidence(e)}
             />
           </label>
-          <span className="text-slate-600">
+          <span className="text-ink-muted">
             Đã tải trong phiên: {evidenceFiles.length} tệp • Đã lưu hồ sơ:{" "}
             {activeDispatch?.evidence_file_ids?.length ?? 0} tệp
           </span>

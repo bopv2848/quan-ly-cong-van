@@ -251,11 +251,11 @@ export function TaskActionPanel({
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {task.incoming_document ? (
             <Link
               href={`/cong-van-den/${task.incoming_document.id}`}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-navy/30 hover:bg-slate-50"
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-navy/30 hover:bg-slate-50"
             >
               Công văn{" "}
               {task.incoming_document.incoming_number
@@ -265,9 +265,9 @@ export function TaskActionPanel({
           ) : null}
           <Link
             href={`/cong-van-di?fromIncoming=${task.incoming_document_id}&taskId=${task.id}`}
-            className="inline-flex items-center gap-1 rounded-xl border border-brand-sky/30 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-brand-sky transition-colors hover:bg-sky-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-sky/30 bg-sky-50 px-3 py-2 text-xs font-semibold text-brand-sky transition-colors hover:bg-sky-100"
           >
-            <FileOutput className="h-3.5 w-3.5" />
+            <FileOutput className="h-3.5 w-3.5 shrink-0" />
             <span>Tạo công văn / báo cáo trả lời</span>
           </Link>
         </div>

@@ -16,6 +16,11 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { WorkspaceSkeleton } from "@/components/common/WorkspaceSkeleton";
 import { formatDateVN } from "@/utils/dateVietnam";
 import { getBookDatePresets } from "./bookDatePresets";
+import {
+  IncomingBookMobileCards,
+  OutgoingBookMobileCards,
+  TaskBookMobileCards,
+} from "./BookMobileCards";
 import type {
   BookType,
   IncomingBookRow,
@@ -288,23 +293,23 @@ export function BooksWorkspace() {
             </select>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="w-40">
+              <div className="w-44">
                 <DateInputVN
                   value={fromDate}
                   onChange={setFromDate}
                   placeholder="Từ dd/mm/yyyy"
                   ariaLabel="Lọc sổ từ ngày"
-                  className="rounded-xl border-slate-200 py-1.5 text-xs"
+                  className="rounded-xl border-slate-200 py-2 text-xs"
                 />
               </div>
               <span className="text-xs text-slate-400">–</span>
-              <div className="w-40">
+              <div className="w-44">
                 <DateInputVN
                   value={toDate}
                   onChange={setToDate}
                   placeholder="Đến dd/mm/yyyy"
                   ariaLabel="Lọc sổ đến ngày"
-                  className="rounded-xl border-slate-200 py-1.5 text-xs"
+                  className="rounded-xl border-slate-200 py-2 text-xs"
                 />
               </div>
               {fromDate || toDate ? (
@@ -359,7 +364,7 @@ export function BooksWorkspace() {
                     setToDate(preset.toDate);
                   }
                 }}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   isSelected
                     ? "border-brand-sky bg-brand-sky text-white"
                     : "border-slate-200 bg-slate-50 text-ink-primary hover:bg-slate-100"
@@ -404,43 +409,48 @@ export function BooksWorkspace() {
                 description="Không có bản ghi nào khớp bộ lọc năm/bộ phận hiện tại."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
-                      <th className="px-2.5 py-2">STT</th>
-                      <th className="px-2.5 py-2">Ngày đến</th>
-                      <th className="px-2.5 py-2">Số đến</th>
-                      <th className="px-2.5 py-2">Cơ quan gửi</th>
-                      <th className="px-2.5 py-2">Số ký hiệu gốc</th>
-                      <th className="px-2.5 py-2">Trích yếu</th>
-                      <th className="px-2.5 py-2">Đơn vị nhận</th>
-                      <th className="px-2.5 py-2">Hạn nguồn</th>
-                      <th className="px-2.5 py-2">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {data.incomingRows.map((row) => (
-                      <tr key={row.stt}>
-                        <td className="px-2.5 py-2">{row.stt}</td>
-                        <td className="px-2.5 py-2">{row.receivedAt}</td>
-                        <td className="px-2.5 py-2 font-mono font-bold text-brand-navy">
-                          {row.incomingNumber}
-                        </td>
-                        <td className="px-2.5 py-2">{row.issuingAgency}</td>
-                        <td className="px-2.5 py-2">{row.officialSymbol}</td>
-                        <td className="px-2.5 py-2">
-                          <span className="font-semibold">{row.docTypeLabel}:</span>{" "}
-                          {row.summary}
-                        </td>
-                        <td className="px-2.5 py-2">{row.assignedTarget}</td>
-                        <td className="px-2.5 py-2">{row.deadlineDate}</td>
-                        <td className="px-2.5 py-2">{row.statusLabel}</td>
+              <>
+                <IncomingBookMobileCards rows={data.incomingRows} />
+                <div className="hidden overflow-x-auto md:block print:block">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
+                        <th className="px-2.5 py-2">STT</th>
+                        <th className="px-2.5 py-2">Ngày đến</th>
+                        <th className="px-2.5 py-2">Số đến</th>
+                        <th className="px-2.5 py-2">Cơ quan gửi</th>
+                        <th className="px-2.5 py-2">Số ký hiệu gốc</th>
+                        <th className="px-2.5 py-2">Trích yếu</th>
+                        <th className="px-2.5 py-2">Đơn vị nhận</th>
+                        <th className="px-2.5 py-2">Hạn nguồn</th>
+                        <th className="px-2.5 py-2">Trạng thái</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {data.incomingRows.map((row) => (
+                        <tr key={row.stt}>
+                          <td className="px-2.5 py-2">{row.stt}</td>
+                          <td className="px-2.5 py-2">{row.receivedAt}</td>
+                          <td className="px-2.5 py-2 font-mono font-bold text-brand-navy">
+                            {row.incomingNumber}
+                          </td>
+                          <td className="px-2.5 py-2">{row.issuingAgency}</td>
+                          <td className="px-2.5 py-2">{row.officialSymbol}</td>
+                          <td className="px-2.5 py-2">
+                            <span className="font-semibold">
+                              {row.docTypeLabel}:
+                            </span>{" "}
+                            {row.summary}
+                          </td>
+                          <td className="px-2.5 py-2">{row.assignedTarget}</td>
+                          <td className="px-2.5 py-2">{row.deadlineDate}</td>
+                          <td className="px-2.5 py-2">{row.statusLabel}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )
           ) : activeBook === "SO_DI" ? (
             data.outgoingRows.length === 0 ? (
@@ -450,40 +460,45 @@ export function BooksWorkspace() {
                 description="Không có bản ghi công văn đi nào trong năm đã chọn."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
-                      <th className="px-2.5 py-2">STT</th>
-                      <th className="px-2.5 py-2">Số, ký hiệu</th>
-                      <th className="px-2.5 py-2">Ngày ban hành</th>
-                      <th className="px-2.5 py-2">Loại</th>
-                      <th className="px-2.5 py-2">Trích yếu nội dung</th>
-                      <th className="px-2.5 py-2">Người ký</th>
-                      <th className="px-2.5 py-2">Nơi nhận</th>
-                      <th className="px-2.5 py-2">Kênh phát hành</th>
-                      <th className="px-2.5 py-2">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {data.outgoingRows.map((row) => (
-                      <tr key={row.stt}>
-                        <td className="px-2.5 py-2">{row.stt}</td>
-                        <td className="px-2.5 py-2 font-mono font-bold text-brand-navy">
-                          {row.officialSymbol}
-                        </td>
-                        <td className="px-2.5 py-2">{row.issuedDate}</td>
-                        <td className="px-2.5 py-2">{row.docTypeLabel}</td>
-                        <td className="px-2.5 py-2">{row.titleSummary}</td>
-                        <td className="px-2.5 py-2">{row.signerName}</td>
-                        <td className="px-2.5 py-2">{row.recipients}</td>
-                        <td className="px-2.5 py-2">{row.deliveryAndChannel}</td>
-                        <td className="px-2.5 py-2">{row.statusLabel}</td>
+              <>
+                <OutgoingBookMobileCards rows={data.outgoingRows} />
+                <div className="hidden overflow-x-auto md:block print:block">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
+                        <th className="px-2.5 py-2">STT</th>
+                        <th className="px-2.5 py-2">Số, ký hiệu</th>
+                        <th className="px-2.5 py-2">Ngày ban hành</th>
+                        <th className="px-2.5 py-2">Loại</th>
+                        <th className="px-2.5 py-2">Trích yếu nội dung</th>
+                        <th className="px-2.5 py-2">Người ký</th>
+                        <th className="px-2.5 py-2">Nơi nhận</th>
+                        <th className="px-2.5 py-2">Kênh phát hành</th>
+                        <th className="px-2.5 py-2">Trạng thái</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {data.outgoingRows.map((row) => (
+                        <tr key={row.stt}>
+                          <td className="px-2.5 py-2">{row.stt}</td>
+                          <td className="px-2.5 py-2 font-mono font-bold text-brand-navy">
+                            {row.officialSymbol}
+                          </td>
+                          <td className="px-2.5 py-2">{row.issuedDate}</td>
+                          <td className="px-2.5 py-2">{row.docTypeLabel}</td>
+                          <td className="px-2.5 py-2">{row.titleSummary}</td>
+                          <td className="px-2.5 py-2">{row.signerName}</td>
+                          <td className="px-2.5 py-2">{row.recipients}</td>
+                          <td className="px-2.5 py-2">
+                            {row.deliveryAndChannel}
+                          </td>
+                          <td className="px-2.5 py-2">{row.statusLabel}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )
           ) : data.taskRows.length === 0 ? (
             <EmptyState
@@ -492,36 +507,45 @@ export function BooksWorkspace() {
               description="Chưa có đầu việc nào khớp bộ lọc hiện tại."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
-                    <th className="px-2.5 py-2">STT</th>
-                    <th className="px-2.5 py-2">Đầu việc</th>
-                    <th className="px-2.5 py-2">Bộ phận chủ trì</th>
-                    <th className="px-2.5 py-2">Phối hợp</th>
-                    <th className="px-2.5 py-2">Hạn nguồn</th>
-                    <th className="px-2.5 py-2">Hạn nội bộ</th>
-                    <th className="px-2.5 py-2">Trạng thái</th>
-                    <th className="px-2.5 py-2">Tiến độ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {data.taskRows.map((row) => (
-                    <tr key={row.stt}>
-                      <td className="px-2.5 py-2">{row.stt}</td>
-                      <td className="px-2.5 py-2 font-semibold">{row.title}</td>
-                      <td className="px-2.5 py-2">{row.leadDepartment}</td>
-                      <td className="px-2.5 py-2">{row.coordinatingDepartments}</td>
-                      <td className="px-2.5 py-2">{row.externalDeadline}</td>
-                      <td className="px-2.5 py-2">{row.internalDeadline}</td>
-                      <td className="px-2.5 py-2">{row.statusLabel}</td>
-                      <td className="px-2.5 py-2 font-semibold">{row.timelinessLabel}</td>
+            <>
+              <TaskBookMobileCards rows={data.taskRows} />
+              <div className="hidden overflow-x-auto md:block print:block">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
+                      <th className="px-2.5 py-2">STT</th>
+                      <th className="px-2.5 py-2">Đầu việc</th>
+                      <th className="px-2.5 py-2">Bộ phận chủ trì</th>
+                      <th className="px-2.5 py-2">Phối hợp</th>
+                      <th className="px-2.5 py-2">Hạn nguồn</th>
+                      <th className="px-2.5 py-2">Hạn nội bộ</th>
+                      <th className="px-2.5 py-2">Trạng thái</th>
+                      <th className="px-2.5 py-2">Tiến độ</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {data.taskRows.map((row) => (
+                      <tr key={row.stt}>
+                        <td className="px-2.5 py-2">{row.stt}</td>
+                        <td className="px-2.5 py-2 font-semibold">
+                          {row.title}
+                        </td>
+                        <td className="px-2.5 py-2">{row.leadDepartment}</td>
+                        <td className="px-2.5 py-2">
+                          {row.coordinatingDepartments}
+                        </td>
+                        <td className="px-2.5 py-2">{row.externalDeadline}</td>
+                        <td className="px-2.5 py-2">{row.internalDeadline}</td>
+                        <td className="px-2.5 py-2">{row.statusLabel}</td>
+                        <td className="px-2.5 py-2 font-semibold">
+                          {row.timelinessLabel}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {/* Khung ký nhận cuối sổ (cả bản xem & bản in) */}
@@ -546,7 +570,39 @@ export function BooksWorkspace() {
           <h3 className="mb-3.5 text-sm font-bold text-ink-primary">
             Thống kê đúng hạn theo từng bộ phận / tổ chuyên môn
           </h3>
-          <div className="overflow-x-auto">
+          <div className="space-y-2.5 md:hidden">
+            {data.departmentStats.map((stat) => (
+              <div
+                key={stat.departmentName}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
+              >
+                <p className="font-bold text-ink-primary">
+                  {stat.departmentName}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                  <p className="text-ink-muted">
+                    Tổng việc:{" "}
+                    <strong className="text-ink-primary tabular-nums">
+                      {stat.total}
+                    </strong>
+                  </p>
+                  <p className="text-ink-muted">
+                    Hoàn thành:{" "}
+                    <strong className="text-ink-primary tabular-nums">
+                      {stat.completed}
+                    </strong>
+                  </p>
+                  <p className="text-brand-emerald font-semibold tabular-nums">
+                    Đúng hạn: {stat.onTime}
+                  </p>
+                  <p className="text-brand-crimson font-semibold tabular-nums">
+                    Quá hạn: {stat.overdue}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] font-bold tracking-wider text-ink-muted uppercase">
                 <tr>

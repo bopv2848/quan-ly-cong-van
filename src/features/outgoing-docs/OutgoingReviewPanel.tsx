@@ -134,13 +134,13 @@ export function OutgoingReviewPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-brand-navy">
+            <h3 className="text-sm font-bold text-ink-primary">
               Kiểm tra thể thức NĐ 30 & Gợi ý Trợ lý AI (v{version.version_number})
             </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-ink-muted">
               Hệ thống kiểm tra tự động các trường bắt buộc trước khi cho phép gửi rà soát hoặc duyệt ban hành.
             </p>
           </div>
@@ -155,7 +155,7 @@ export function OutgoingReviewPanel({
                     "Đã kiểm tra luật cứng NĐ 30."
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-navy/30 px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-brand-navy/5"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-navy/25 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-navy hover:bg-brand-navy hover:text-white"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Kiểm tra NĐ 30</span>
@@ -169,7 +169,7 @@ export function OutgoingReviewPanel({
                     "Đã hoàn tất kiểm tra NĐ 30 và gợi ý AI."
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-sky/40 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-brand-sky hover:bg-sky-100"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-sky/35 bg-sky-50 px-3.5 py-1.5 text-xs font-semibold text-brand-sky transition-colors hover:bg-sky-100"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Gợi ý sửa bằng AI</span>
