@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-navy: #0C2D6B;
-  --color-brand-navy-hover: #092252;
-  --color-brand-sky: #0284C7;
-  --color-brand-emerald: #0F766E;
-  --color-brand-amber: #D97706;
+  --color-brand-navy: #12336B;
+  --color-brand-navy-hover: #0D2754;
+  --color-brand-sky: #2563EB;
+  --color-brand-emerald: #16A34A;
+  --color-brand-amber: #F59E0B;
   --color-brand-crimson: #DC2626;
-  --color-surface: #F8FAFC;
+  --color-ink-primary: #172B4D;
+  --color-ink-muted: #64748B;
+  --color-surface: #F5F7FB;
   --color-surface-card: #FFFFFF;
   --color-border-subtle: #E2E8F0;
   --font-sans: var(--font-be-vietnam-pro), system-ui, -apple-system, sans-serif;
@@ -35,13 +37,23 @@
 
 body {
   background-color: var(--color-surface);
-  color: #0f172a;
+  color: var(--color-ink-primary);
   font-family: var(--font-sans);
 }
 
 input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media print {

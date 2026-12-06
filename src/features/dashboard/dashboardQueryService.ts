@@ -57,12 +57,17 @@ export interface DashboardPayload {
     summary: string;
     urgency_level: UrgencyLevel;
     workflow_status: IncomingWorkflowStatus;
+    received_at: string;
+    source_deadline_date: string | null;
   }>;
   priorityTasks?: Array<{
     id: string;
     title: string;
     internal_deadline_date: string;
     status: TaskStatus;
+    lead_department_name: string | null;
+    is_overdue: boolean;
+    is_due_soon: boolean;
   }>;
 }
 
@@ -201,6 +206,10 @@ export async function fetchDashboardData(
       isDateDueSoonVN(t.internal_deadline_date as string, warningDays)
   );
 
+  const deptNameById = new Map(
+    departments.map((d) => [d.id as string, d.name as string])
+  );
+
   const priorityIncoming = [...visibleIncoming]
     .filter(
       (d) =>
@@ -221,17 +230,33 @@ export async function fetchDashboardData(
       summary: d.summary as string,
       urgency_level: d.urgency_level as UrgencyLevel,
       workflow_status: d.workflow_status as IncomingWorkflowStatus,
+      received_at: d.received_at as string,
+      source_deadline_date: (d.source_deadline_date as string | null) ?? null,
     }));
 
   const priorityTasks = [...visibleTasks]
     .filter((t) => t.status !== TASK_STATUSES.HOAN_THANH)
-    .slice(0, 6)
-    .map((t) => ({
-      id: t.id as string,
-      title: t.title as string,
-      internal_deadline_date: t.internal_deadline_date as string,
-      status: t.status as TaskStatus,
-    }));
+    .map((t) => {
+      const deadline = t.internal_deadline_date as string;
+      const isOverdue = isDateOverdueVN(deadline);
+      const isDueSoon = !isOverdue && isDateDueSoonVN(deadline, warningDays);
+      return {
+        id: t.id as string,
+        title: t.title as string,
+        internal_deadline_date: deadline,
+        status: t.status as TaskStatus,
+        lead_department_name:
+          deptNameById.get(t.lead_department_id as string) ?? null,
+        is_overdue: isOverdue,
+        is_due_soon: isDueSoon,
+      };
+    })
+    .sort((a, b) => {
+      if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1;
+      if (a.is_due_soon !== b.is_due_soon) return a.is_due_soon ? -1 : 1;
+      return a.internal_deadline_date.localeCompare(b.internal_deadline_date);
+    })
+    .slice(0, 6);
 
   return {
     mode: schoolWide ? "SCHOOL_WIDE" : "DEPARTMENT",

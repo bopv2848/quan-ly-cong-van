@@ -2,7 +2,7 @@
 
 import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDateTimeVN } from "@/utils/dateVietnam";
 
 interface NotificationRow {
@@ -66,8 +66,15 @@ async function fetchNotificationsShared(force = false): Promise<void> {
   await inflightFetch;
 }
 
-export function NotificationBell({ compact = false }: { compact?: boolean }) {
+export function NotificationBell({
+  variant = "header",
+  compact = false,
+}: {
+  variant?: "header" | "sidebar";
+  compact?: boolean;
+}) {
   const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRow[]>(
     () => sharedSnapshot?.items ?? []
@@ -95,6 +102,27 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
     };
   }, [loadNotifications]);
 
+  useEffect(() => {
+    if (!open) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [open]);
+
   async function markAllRead() {
     await fetch("/api/notifications", {
       method: "PATCH",
@@ -119,8 +147,10 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  const isHeaderMode = variant === "header" || compact;
+
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         type="button"
         onClick={() => {
@@ -128,35 +158,61 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
           setOpen(next);
           if (next) void loadNotifications(true);
         }}
-        className={
-          compact
-            ? "relative rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50"
-            : "relative flex w-full items-center justify-between rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white hover:bg-white/15"
+        title={
+          unreadCount > 0
+            ? `Có ${unreadCount} thông báo nhắc việc chưa đọc`
+            : "Thông báo nhắc việc"
         }
         aria-label="Thông báo nhắc việc"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={
+          isHeaderMode
+            ? "relative inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-ink-primary shadow-2xs transition-colors hover:border-brand-sky/40 hover:bg-blue-50/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-sky"
+            : "relative flex w-full items-center justify-between rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/15"
+        }
       >
         <span className="flex items-center gap-2">
-          <Bell className="h-4 w-4 shrink-0" />
-          {!compact ? <span>Nhắc việc</span> : null}
+          <Bell
+            className={
+              isHeaderMode
+                ? "h-4 w-4 shrink-0 text-brand-navy"
+                : "h-4 w-4 shrink-0"
+            }
+          />
+          {!compact && variant === "header" ? (
+            <span className="hidden sm:inline">Nhắc việc</span>
+          ) : !compact ? (
+            <span>Nhắc việc</span>
+          ) : null}
         </span>
         {unreadCount > 0 ? (
-          <span className="inline-flex min-w-[22px] items-center justify-center rounded-full bg-brand-crimson px-1.5 py-0.5 text-xs font-bold text-white">
+          <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-brand-crimson px-1.5 py-0.5 text-[11px] leading-none font-bold text-white shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
-        ) : !compact ? (
-          <span className="text-xs text-sky-200">0</span>
-        ) : null}
+        ) : (
+          <span
+            className={
+              isHeaderMode
+                ? "inline-flex min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-slate-500"
+                : "text-xs text-sky-200"
+            }
+          >
+            0
+          </span>
+        )}
       </button>
 
       {open ? (
         <div
-          className={`z-50 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl ${
-            compact ? "absolute right-0" : "absolute bottom-full left-0 mb-2"
+          role="menu"
+          className={`z-50 mt-2 w-80 max-w-[92vw] overflow-hidden rounded-xl border border-slate-200 bg-white text-ink-primary shadow-xl ring-1 ring-slate-900/5 ${
+            isHeaderMode ? "absolute right-0" : "absolute bottom-full left-0 mb-2"
           }`}
         >
-          <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5">
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
             <span className="text-xs font-bold text-brand-navy">
-              Thông báo & Nhắc việc ({unreadCount} chưa đọc)
+              Thông báo & Nhắc việc ({unreadCount})
             </span>
             {unreadCount > 0 ? (
               <button
@@ -170,9 +226,9 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
             ) : null}
           </div>
 
-          <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+          <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
             {items.length === 0 ? (
-              <p className="p-4 text-center text-xs text-slate-500">
+              <p className="p-5 text-center text-xs text-ink-muted">
                 Chưa có thông báo nhắc việc nào.
               </p>
             ) : (
@@ -181,17 +237,22 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
                   key={item.id}
                   type="button"
                   onClick={() => void handleSelect(item)}
-                  className={`block w-full px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50 ${
-                    item.is_read ? "bg-white" : "bg-sky-50/60"
+                  className={`block w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
+                    item.is_read ? "bg-white" : "bg-blue-50/50"
                   }`}
                 >
-                  <p className="text-xs font-semibold text-slate-900">
-                    {item.title}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-ink-primary">
+                      {item.title}
+                    </p>
+                    {!item.is_read ? (
+                      <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-sky" />
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">
                     {item.body}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-[11px] text-slate-400">
                     {formatDateTimeVN(item.created_at)}
                   </p>
                 </button>
